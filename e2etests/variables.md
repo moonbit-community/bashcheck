@@ -106,11 +106,11 @@ var${x}=value
 ^-----------^ SC2271 (error): For indirection, use arrays, declare "var$n=value", or (for sh) read/eval.
 
 In fixtures/variables/SC2270-SC2282.sh line 8:
-"=======" (escaped)
+={7} (regex)
 ^-----^ SC2273 (error): Sequence of ===s found. Merge conflict or intended as a commented border?
 
 In fixtures/variables/SC2270-SC2282.sh line 9:
-"======= Here =======" (escaped)
+={7} Here ={7} (regex)
 ^------------------^ SC2274 (error): Command name starts with ===. Intended as a commented border?
 
 In fixtures/variables/SC2270-SC2282.sh line 11:

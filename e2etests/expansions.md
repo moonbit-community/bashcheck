@@ -96,7 +96,7 @@ $ moonx moonbit-community/bashcheck --norc --color=never -W0 -ftty fixtures/expa
 @STDOUT
 In fixtures/expansions/SC2026.sh line 3:
 echo 'foo'bar
-"          ^-^ SC2026 (info): This word is outside of quotes. Did you intend to 'nest '\"'single quotes'\"' instead'? " (escaped)
+          \^-\^ SC2026 \(info\): This word is outside of quotes\. Did you intend to 'nest '"'single quotes'"' instead'\?[ ] (regex)
 @STDERR (empty)
 [1]
 ```
