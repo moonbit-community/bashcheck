@@ -15,13 +15,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: hustcer/setup-moonbit@develop
-        with:
-          version: nightly
-
-      # The archive installer does not create the moonx entry-point symlink.
-      - name: Enable moonx
-        run: ln -sfn moon "$(dirname "$(command -v moon)")/moonx"
+      - name: install MoonBit
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
 
       - uses: actions/setup-node@v4
         with:
