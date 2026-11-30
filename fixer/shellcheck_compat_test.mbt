@@ -325,7 +325,7 @@ test "shellcheck fixer fixed replacement props" {
 
 ///|
 test "shellcheck fixer quickcheck overlap commutes" {
-  let offset = @gen.int_range(0, 12)
+  let offset = @gen.int_range(inclusive=false, 0, 12)
   let pair = offset.zip(offset)
   let sample = pair.zip_with(pair, fn(lhs, rhs) { (lhs.0, lhs.1, rhs.0, rhs.1) })
   @qc.quick_check(
