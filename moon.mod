@@ -3,7 +3,7 @@ name = "moonbit-community/bashcheck"
 version = "0.0.2"
 
 import {
-  "moonbitlang/async@0.22.4",
+  "moonbitlang/async@0.22.7",
   "moonbitlang/quickcheck@0.15.0",
 }
 
