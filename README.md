@@ -7,11 +7,12 @@ checked against ShellCheck 0.11.0; running tests does not require ShellCheck.
 Run CLI end-to-end tests from the repository root:
 
 ```sh
-moonx moonbit-community/mooncram@0.0.7 test e2etests
-moonx moonbit-community/mooncram@0.0.7 test e2etests --target native
+moonx moonbit-community/mooncram@0.1.3 test e2etests
+moonx moonbit-community/mooncram@0.1.3 test e2etests --target native
 ```
 
-See [e2etests/README.md](e2etests/README.md) for coverage and snapshot maintenance.
+Preview snapshot changes with
+`moonx moonbit-community/mooncram@0.1.3 update e2etests --dry-run`.
 
 Source files are analyzed when permitted by the input list or `-x`. `-a` also
 reports their diagnostics. Use `-P SCRIPTDIR` to search beside each script;
