@@ -36,6 +36,6 @@ async fn main {
   if outcome.exit_code != 0 {
     // Returning normally would report success, so non-zero outcomes must exit
     // explicitly after rendering their message.
-    exit_process(outcome.exit_code)
+    @env.exit(outcome.exit_code)
   }
 }
