@@ -20,27 +20,30 @@ pub fn supports_optional_check_name(String) -> Bool
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
 pub struct CheckDiagnostic {
   span : @parser.Span
   severity : CheckSeverity
   code : Int32
   message : String
   fix : @fixer.Fix?
-} derive(Eq, @debug.Debug)
+}
 
+#derive(Eq, Show, @debug.Debug)
 pub enum CheckSeverity {
   Error
   Warning
   Info
   Style
-} derive(Eq, Show, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug)
 pub struct OptionalCheckInfo {
   name : String
   desc : String
   example : String
   fix : String
-} derive(Eq, @debug.Debug)
+}
 
 // Type aliases
 

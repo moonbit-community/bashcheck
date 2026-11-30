@@ -1,8 +1,9 @@
 ///|
 /// Identifier for an AST node tracked by the CFG layer.
+#derive(Eq, Compare, Hash, Debug)
 pub struct CfgAstId {
   priv value : Int32
-} derive(Eq, Compare, Hash, Debug)
+}
 
 ///|
 #deprecated
@@ -32,9 +33,10 @@ pub fn CfgAstId::to_int(self : CfgAstId) -> Int32 {
 
 ///|
 /// Identifier for a graph node in the lowered control-flow graph.
+#derive(Eq, Compare, Hash, Debug)
 pub struct CfgNodeId {
   priv value : Int32
-} derive(Eq, Compare, Hash, Debug)
+}
 
 ///|
 #deprecated
@@ -64,12 +66,13 @@ pub fn CfgNodeId::to_int(self : CfgNodeId) -> Int32 {
 
 ///|
 /// Variable properties tracked by CFG dataflow.
+#derive(Eq, Debug)
 pub enum CfgVariableProp {
   Export
   Array
   Associative
   Integer
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -83,11 +86,12 @@ pub extend CfgVariableProp with Debug::{to_repr}
 
 ///|
 /// Scope used when a CFG effect reads or writes a variable.
+#derive(Eq, Debug)
 pub enum CfgScope {
   Global
   Local
   Prefix
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -101,12 +105,13 @@ pub extend CfgScope with Debug::{to_repr}
 
 ///|
 /// A coarse-grained model of string content derived during dataflow.
+#derive(Eq, Debug)
 pub enum CfgStringPart {
   Literal(String)
   Variable(String)
   Integer
   Unknown
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -120,13 +125,14 @@ pub extend CfgStringPart with Debug::{to_repr}
 
 ///|
 /// The abstract value domain used by CFG effects.
+#derive(Eq, Debug)
 pub(all) enum CfgValue {
   Uninitialized
   Array
   String
   Integer
   Computed(CfgAstId, Array[CfgStringPart])
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -140,6 +146,7 @@ pub extend CfgValue with Debug::{to_repr}
 
 ///|
 /// A side effect attached to a CFG node.
+#derive(Eq, Debug)
 pub enum CfgEffect {
   SetProps(CfgScope?, String, Array[CfgVariableProp])
   UnsetProps(CfgScope?, String, Array[CfgVariableProp])
@@ -155,7 +162,7 @@ pub enum CfgEffect {
   UndefineNameref(String)
   HintArray(String)
   HintDefined(String)
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -169,10 +176,11 @@ pub extend CfgEffect with Debug::{to_repr}
 
 ///|
 /// Associates one effect with the AST node that produced it.
+#derive(Eq, Debug)
 pub struct CfgTaggedEffect {
   ast_id : CfgAstId
   effect : CfgEffect
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -186,6 +194,7 @@ pub extend CfgTaggedEffect with Debug::{to_repr}
 
 ///|
 /// Kinds of nodes that may appear in the lowered control-flow graph.
+#derive(Eq, Debug)
 pub enum CfgNodeKind {
   Structural
   EntryPoint(String)
@@ -199,7 +208,7 @@ pub enum CfgNodeKind {
   UnresolvedExit
   Unreachable
   SetBackgroundPid(CfgAstId)
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -213,10 +222,11 @@ pub extend CfgNodeKind with Debug::{to_repr}
 
 ///|
 /// A single node in the control-flow graph.
+#derive(Eq, Debug)
 pub struct CfgNode {
   id : CfgNodeId
   kind : CfgNodeKind
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -230,11 +240,12 @@ pub extend CfgNode with Debug::{to_repr}
 
 ///|
 /// The meaning of a directed CFG edge.
+#derive(Eq, Debug)
 pub enum CfgEdgeKind {
   Flow
   FalseFlow
   Exit
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -248,11 +259,12 @@ pub extend CfgEdgeKind with Debug::{to_repr}
 
 ///|
 /// A directed edge in the control-flow graph.
+#derive(Eq, Debug)
 pub struct CfgEdge {
   from : CfgNodeId
   to : CfgNodeId
   kind : CfgEdgeKind
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -266,10 +278,11 @@ pub extend CfgEdge with Debug::{to_repr}
 
 ///|
 /// Build-time switches that affect how pipelines are lowered into CFG nodes.
+#derive(Eq, Debug)
 pub struct CfgParameters {
   lastpipe : Bool
   pipefail : Bool
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated

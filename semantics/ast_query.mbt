@@ -1318,7 +1318,7 @@ fn append_literal_word_part_text(
 
 ///|
 fn decode_dollar_single_quoted(text : String) -> String {
-  let view = text.view()
+  let view = text[:]
   let buf = StringBuilder()
   let mut i = 0
   while i < view.length() {
@@ -1483,7 +1483,7 @@ fn path_basename(path : String) -> String {
     }
     i += 1
   }
-  path.view(start_offset=start).to_owned()
+  path.exact_view(start~).to_owned()
 }
 
 ///|
@@ -1568,7 +1568,7 @@ fn exec_effective_word_index(words : Array[@parser.Word]) -> Int32? {
       if text.has_prefix("--") {
         return None
       }
-      let view = text.view()
+      let view = text[:]
       let mut j = 1
       let mut valid = true
       let mut consumes_next = false

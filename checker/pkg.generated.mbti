@@ -22,13 +22,15 @@ pub fn supported_optional_checks() -> Array[String]
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
 pub(all) struct CheckResult {
   filename : String
   source : String
   sources : Array[@parser.SourceFile]
   diagnostics : Array[PositionedDiagnostic]
-} derive(Eq, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug)
 pub(all) struct CheckSpec {
   filename : String?
   check_sourced : Bool
@@ -48,7 +50,7 @@ pub(all) struct CheckSpec {
   allowed_files : Array[String]?
   config_path_override : String?
   config_files : Array[(String, String)]
-} derive(Eq, @debug.Debug)
+}
 pub fn CheckSpec::add_source_path(Self, String) -> Self
 pub fn CheckSpec::default() -> Self
 pub fn CheckSpec::with_check_sourced(Self, Bool) -> Self
@@ -64,13 +66,15 @@ pub fn CheckSpec::with_min_severity(Self, DiagnosticSeverity) -> Self
 pub fn CheckSpec::with_optional_checks(Self, Array[String]) -> Self
 pub fn CheckSpec::with_shell_override(Self, @semantics.ShellDialect?) -> Self
 
+#derive(Eq, Show, @debug.Debug)
 pub enum DiagnosticSeverity {
   Error
   Warning
   Info
   Style
-} derive(Eq, Show, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug)
 pub struct PositionedDiagnostic {
   filename : String
   span : @parser.Span
@@ -78,7 +82,7 @@ pub struct PositionedDiagnostic {
   code : Int32?
   message : String
   fix : @fixer.Fix?
-} derive(Eq, @debug.Debug)
+}
 
 // Type aliases
 

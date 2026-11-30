@@ -1,5 +1,6 @@
 ///|
 /// Shell dialects recognized by the checker.
+#derive(Eq, Show, Debug)
 #warnings("-deprecated_syntax")
 pub(all) enum ShellDialect {
   Sh
@@ -7,7 +8,7 @@ pub(all) enum ShellDialect {
   Dash
   Ksh
   BusyboxSh
-} derive(Eq, Show, Debug)
+}
 
 ///|
 #deprecated
@@ -238,7 +239,7 @@ fn executable_from_shebang(line : String) -> String {
 ///|
 fn shebang_words(line : String) -> Array[String] {
   let command = if line.has_prefix("#!") {
-    trim_ascii_space(line.view(start_offset=2).to_owned())
+    trim_ascii_space(line.exact_view(start=2).to_owned())
   } else {
     trim_ascii_space(line)
   }
@@ -268,7 +269,7 @@ fn env_shell_from_args(args : Array[String], start : Int32) -> String {
       continue
     }
     if arg.has_prefix("--split-string=") {
-      let head = arg.view(start_offset="--split-string=".length()).to_owned()
+      let head = arg.exact_view(start="--split-string=".length()).to_owned()
       let split = if head != "" {
         split_string_args_with_tail(split_shell_words(head), args, i + 1)
       } else if i + 1 < args.length() {
@@ -407,7 +408,7 @@ fn env_args_enable_option(
       continue
     }
     if arg.has_prefix("--split-string=") {
-      let head = arg.view(start_offset="--split-string=".length()).to_owned()
+      let head = arg.exact_view(start="--split-string=".length()).to_owned()
       let combined = if head != "" {
         split_string_args_with_tail(split_shell_words(head), args, i + 1)
       } else if i + 1 < args.length() {
@@ -700,7 +701,7 @@ fn set_command_enables_option(
     if text == "--" || text == "-" || text == "+" {
       return false
     }
-    let view = text.view()
+    let view = text[:]
     guard view.length() > 1 else { return false }
     let prefix = view[0]
     if (prefix != '-' && prefix != '+') ||
@@ -807,7 +808,7 @@ fn trim_ascii_space(text : String) -> String {
         ) {
     end_ -= 1
   }
-  text.view(start_offset=start, end_offset=end_).to_owned()
+  text.exact_view(start~, end=end_).to_owned()
 }
 
 ///|
@@ -821,7 +822,7 @@ fn basename(text : String) -> String {
     }
     i += 1
   }
-  text.view(start_offset=start).to_owned()
+  text.exact_view(start~).to_owned()
 }
 
 ///|

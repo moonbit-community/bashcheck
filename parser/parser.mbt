@@ -869,10 +869,8 @@ fn Parser::peek_n(self : Parser, n : Int32) -> UInt16? {
 
 ///|
 fn Parser::starts_with(self : Parser, prefix : String) -> Bool {
-  if self.offset > self.source.length() {
-    return false
-  }
-  self.source.view(start_offset=self.offset).has_prefix(prefix)
+  self.source.get_view(start=self.offset) is Some(rest) &&
+  rest.has_prefix(prefix)
 }
 
 ///|
@@ -926,7 +924,7 @@ fn Parser::consume_newline(self : Parser) -> Bool {
 
 ///|
 fn Parser::current_slice(self : Parser, start_offset : Int32) -> String {
-  self.source.view(start_offset~, end_offset=self.offset).to_owned()
+  self.source.exact_view(start=start_offset, end=self.offset).to_owned()
 }
 
 ///|
@@ -939,7 +937,7 @@ fn Parser::peek_line(self : Parser) -> String {
     }
     end_ += 1
   }
-  self.source.view(start_offset=self.offset, end_offset=end_).to_owned()
+  self.source.exact_view(start=self.offset, end=end_).to_owned()
 }
 
 ///|
@@ -1092,7 +1090,7 @@ fn first_line_containing(text : String, needle : String) -> String? {
   let mut i = 0
   while i <= view.length() {
     if i == view.length() || view[i] == '\n' {
-      let line = text.view(start_offset=start, end_offset=i).to_owned()
+      let line = text.exact_view(start~, end=i).to_owned()
       if line.contains(needle) {
         return Some(line)
       }
@@ -1325,9 +1323,7 @@ fn Parser::peek_comment_after_inline_space(
       }
       end_ += 1
     }
-    return Some(
-      (pos, self.source.view(start_offset=i, end_offset=end_).to_owned()),
-    )
+    return Some((pos, self.source.exact_view(start=i, end=end_).to_owned()))
   }
   None
 }
@@ -1602,7 +1598,7 @@ fn trim_ascii_space(text : String) -> String {
         ) {
     end_ -= 1
   }
-  text.view(start_offset=start, end_offset=end_).to_owned()
+  text.exact_view(start~, end=end_).to_owned()
 }
 
 ///|
@@ -1635,8 +1631,8 @@ fn split_once(text : String, separator : UInt16) -> (String, String)? {
   let mut i = 0
   while i < view.length() {
     if view[i] == separator {
-      let left = text.view(end_offset=i).to_owned()
-      let right = text.view(start_offset=i + 1).to_owned()
+      let left = text.exact_view(end=i).to_owned()
+      let right = text.exact_view(start=i + 1).to_owned()
       return Some((left, right))
     }
     i += 1
@@ -1788,7 +1784,7 @@ fn split_directive_csv(text : String) -> Array[String]? {
       if i == start {
         return None
       }
-      let item = text.view(start_offset=start, end_offset=i).to_owned()
+      let item = text.exact_view(start~, end=i).to_owned()
       if trim_ascii_space(item) != item {
         return None
       }
@@ -1808,7 +1804,7 @@ fn directive_value_source(raw : String) -> String {
       (view[0] == '"' && view[view.length() - 1] == '"') ||
       (view[0] == '\'' && view[view.length() - 1] == '\'')
     ) {
-    raw.view(start_offset=1, end_offset=view.length() - 1).to_owned()
+    raw.exact_view(start=1, end=view.length() - 1).to_owned()
   } else {
     raw
   }
@@ -1846,7 +1842,7 @@ fn is_disable_value(text : String) -> Bool {
 ///|
 fn parse_disable_code_number(text : String) -> Int32? {
   let start = if text.has_prefix("SC") { 2 } else { 0 }
-  let digits = text.view(start_offset=start).to_owned()
+  let digits = text.exact_view(start~).to_owned()
   if digits == "" || !is_disable_code(text) {
     return None
   }
@@ -1918,7 +1914,7 @@ fn parse_annotation_entries(
   while start < view.length() && is_space_char(view[start]) {
     start += 1
   }
-  let rest = line.view(start_offset=start).to_owned()
+  let rest = line.exact_view(start~).to_owned()
   let annotations : Array[Annotation] = []
   let diagnostics : Array[Diagnostic] = []
   let base = advance_position_columns(pos, start)
@@ -2099,7 +2095,7 @@ fn parse_annotation_line(
     return ([], [])
   }
   parse_annotation_entries(
-    line.view(start_offset=rest_offset).to_owned(),
+    line.exact_view(start=rest_offset).to_owned(),
     advance_position_columns(pos, rest_offset),
     options,
   )
@@ -2206,7 +2202,7 @@ fn basename(text : String) -> String {
     }
     i += 1
   }
-  text.view(start_offset=start).to_owned()
+  text.exact_view(start~).to_owned()
 }
 
 ///|
@@ -2215,7 +2211,7 @@ fn env_shell_from_args(args : Array[String], start : Int32) -> String {
   while i < args.length() {
     let arg = quote_removed_source(args[i])
     if arg.has_prefix("--split-string=") {
-      let head = arg.view(start_offset="--split-string=".length()).to_owned()
+      let head = arg.exact_view(start="--split-string=".length()).to_owned()
       if head != "" && !head.has_prefix("-") && !head.contains("=") {
         return basename(head)
       }
@@ -2234,7 +2230,7 @@ fn env_shell_from_args(args : Array[String], start : Int32) -> String {
 ///|
 fn executable_from_shebang(line : String) -> String {
   let command = if line.has_prefix("#!") {
-    trim_ascii_space(line.view(start_offset=2).to_owned())
+    trim_ascii_space(line.exact_view(start=2).to_owned())
   } else {
     trim_ascii_space(line)
   }
@@ -3235,9 +3231,7 @@ fn Parser::try_parse_bats_test(self : Parser) -> CommandKind? raise ParseError {
     return None
   }
   self.advance_n(name_end - self.offset)
-  let name = self.source
-    .view(start_offset=name_start, end_offset=name_end)
-    .to_owned()
+  let name = self.source.exact_view(start=name_start, end=name_end).to_owned()
   self.skip_inline_space()
   if self.peek() != Some('{') {
     self.reset(mark)
@@ -3656,7 +3650,7 @@ fn Parser::parse_for_values_and_body(
 ///|
 fn split_top_level_semicolons(text : String) -> Array[String] {
   let parts : Array[String] = []
-  let parser = Parser::new(text.view(), ParseOptions::default(), [])
+  let parser = Parser::new(text[:], ParseOptions::default(), [])
   let mut start = 0
   let mut paren_depth = 0
   while parser.peek() is Some(ch) {
@@ -3676,9 +3670,7 @@ fn split_top_level_semicolons(text : String) -> Array[String] {
       paren_depth -= 1
     } else if ch == ';' && paren_depth == 0 {
       parts.push(
-        trim_ascii_space(
-          text.view(start_offset=start, end_offset=parser.offset).to_owned(),
-        ),
+        trim_ascii_space(text.exact_view(start~, end=parser.offset).to_owned()),
       )
       ignore(parser.advance_one())
       start = parser.offset
@@ -3686,7 +3678,7 @@ fn split_top_level_semicolons(text : String) -> Array[String] {
     }
     ignore(parser.advance_one())
   }
-  parts.push(trim_ascii_space(text.view(start_offset=start).to_owned()))
+  parts.push(trim_ascii_space(text.exact_view(start~).to_owned()))
   parts
 }
 
@@ -4339,7 +4331,7 @@ fn Parser::read_condition_tokens(
         ignore(self.advance_one())
       }
       let source = self.current_slice(start_offset)
-      let normalized = "-" + source.view(start_offset=1).to_owned()
+      let normalized = "-" + source.exact_view(start=1).to_owned()
       tokens.push(
         Word({
           span: make_span(start, self.position()),
@@ -5047,7 +5039,7 @@ fn Parser::emit_case_item_context_diagnostics(
 ///|
 fn Parser::current_case_line_looks_like_pattern(self : Parser) -> Bool {
   let parser = Parser::new(
-    self.source.view(start_offset=self.offset),
+    self.source.exact_view(start=self.offset),
     self.options,
     [],
   )
@@ -5377,7 +5369,7 @@ fn strip_matching_outer_quotes(text : String) -> String {
       (text[0] == '"' && text[text.length() - 1] == '"') ||
       (text[0] == '\'' && text[text.length() - 1] == '\'')
     ) {
-    text.view(start_offset=1, end_offset=text.length() - 1).to_owned()
+    text.exact_view(start=1, end=text.length() - 1).to_owned()
   } else {
     text
   }
@@ -5389,17 +5381,17 @@ fn arithmetic_legacy_comparison(text : String) -> (String, String)? {
   let mut i = 0
   while i + 3 <= view.length() {
     if view[i] == '-' {
-      let alt = if text.view(start_offset=i).has_prefix("-lt") {
+      let alt = if text.exact_view(start=i).has_prefix("-lt") {
         Some("<")
-      } else if text.view(start_offset=i).has_prefix("-gt") {
+      } else if text.exact_view(start=i).has_prefix("-gt") {
         Some(">")
-      } else if text.view(start_offset=i).has_prefix("-le") {
+      } else if text.exact_view(start=i).has_prefix("-le") {
         Some("<=")
-      } else if text.view(start_offset=i).has_prefix("-ge") {
+      } else if text.exact_view(start=i).has_prefix("-ge") {
         Some(">=")
-      } else if text.view(start_offset=i).has_prefix("-eq") {
+      } else if text.exact_view(start=i).has_prefix("-eq") {
         Some("==")
-      } else if text.view(start_offset=i).has_prefix("-ne") {
+      } else if text.exact_view(start=i).has_prefix("-ne") {
         Some("!=")
       } else {
         None
@@ -5415,9 +5407,7 @@ fn arithmetic_legacy_comparison(text : String) -> (String, String)? {
             view[end_] == '\r'
           )
         if before_ok && after_ok {
-          return Some(
-            (text.view(start_offset=i, end_offset=end_).to_owned(), op),
-          )
+          return Some((text.exact_view(start=i, end=end_).to_owned(), op))
         }
       }
     }
@@ -5468,7 +5458,7 @@ fn word_is_dollar_assignment_lhs(word : Word) -> Bool {
     return false
   }
   let parser = Parser::new(
-    source.view(start_offset=1),
+    source.exact_view(start=1),
     ParseOptions::default(),
     [],
   )
@@ -5481,7 +5471,7 @@ fn word_is_dollar_assignment_lhs(word : Word) -> Bool {
     }
   }
   let mut i = 1 + parser.offset
-  if source.view(start_offset=i).has_prefix("+=") {
+  if source.exact_view(start=i).has_prefix("+=") {
     i += 2
   } else if i < source.length() && source[i] == '=' {
     i += 1
@@ -5554,23 +5544,23 @@ fn Parser::validate_assignments(
 ///|
 fn keyword_spacing_diagnostic(name : String) -> (Int32, String)? {
   if name.length() > 2 &&
-    lower_ascii_string(name.view(end_offset=2).to_owned()) == "if" &&
-    name[2] == '[' {
+    name[2] == '[' &&
+    lower_ascii_string(name.exact_view(end=2).to_owned()) == "if" {
     return Some((1069, "You need a space before the [."))
   }
   if name.length() > 4 &&
-    lower_ascii_string(name.view(end_offset=4).to_owned()) == "then" &&
-    name[4] == '#' {
+    name[4] == '#' &&
+    lower_ascii_string(name.exact_view(end=4).to_owned()) == "then" {
     return Some((1099, "You need a space before the #."))
   }
   if name.length() > 4 &&
-    lower_ascii_string(name.view(end_offset=4).to_owned()) == "else" &&
-    name[4] == '!' {
+    name[4] == '!' &&
+    lower_ascii_string(name.exact_view(end=4).to_owned()) == "else" {
     return Some((1129, "You need a space before the !."))
   }
   if name.length() > 2 &&
-    lower_ascii_string(name.view(end_offset=2).to_owned()) == "do" &&
-    name[2] == ':' {
+    name[2] == ':' &&
+    lower_ascii_string(name.exact_view(end=2).to_owned()) == "do" {
     return Some((1130, "You need a space before the :."))
   }
   None
@@ -5786,10 +5776,9 @@ fn Parser::next_starts_word(self : Parser) -> Bool {
 
 ///|
 fn redirect_operator_len_at(source : StringView, start : Int32) -> Int32 {
-  if start >= source.length() {
+  guard start < source.length() && source.get_view(start~) is Some(view) else {
     return 0
   }
-  let view = source.view(start_offset=start)
   if view.has_prefix("<(") || view.has_prefix(">(") {
     return 0
   }
@@ -5862,7 +5851,7 @@ fn Parser::parse_redirection(
     HereDoc | HereDocStrip => {
       if self.offset != gap_start && self.peek() == Some('(') {
         let spacing = self.source
-          .view(start_offset=gap_start, end_offset=self.offset)
+          .exact_view(start=gap_start, end=self.offset)
           .to_owned()
         self.emit_simple_command_context_diagnostic()
         self.emit_diagnostic(
@@ -5971,7 +5960,7 @@ fn Parser::parse_optional_redirection_source(
   if i == start || redirect_operator_len_at(self.source, i) == 0 {
     return None
   }
-  let digits = self.source.view(start_offset=start, end_offset=i).to_owned()
+  let digits = self.source.exact_view(start~, end=i).to_owned()
   self.offset = i
   self.column += i - start
   Some(Fd(digits_to_int(digits)))
@@ -5981,7 +5970,7 @@ fn Parser::parse_optional_redirection_source(
 fn Parser::parse_redirection_operator(
   self : Parser,
 ) -> (RedirectionOperator, Int32) raise ParseError {
-  let view = self.source.view(start_offset=self.offset)
+  let view = self.source.exact_view(start=self.offset)
   if view.has_prefix("&>>") {
     return (Append, 3)
   }
@@ -6314,7 +6303,7 @@ fn Parser::read_assignment_index(self : Parser) -> ArrayIndex? raise ParseError 
     if ch == ']' {
       if depth == 0 {
         let raw = self.source
-          .view(start_offset=start + 1, end_offset=self.offset - 1)
+          .exact_view(start=start + 1, end=self.offset - 1)
           .to_owned()
         return Some(parse_array_index(raw))
       }
@@ -6437,7 +6426,7 @@ fn is_parameter_reference_start(ch : UInt16) -> Bool {
 
 ///|
 fn find_unescaped_char(text : String, separator : UInt16) -> Int32? {
-  let parser = Parser::new(text.view(), ParseOptions::default(), [])
+  let parser = Parser::new(text[:], ParseOptions::default(), [])
   let mut bracket_depth = 0
   while parser.peek() is Some(ch) {
     let nested = parser.skip_shell_nested_segment("parameter operator") catch {
@@ -6467,8 +6456,8 @@ fn split_unescaped_once(text : String, separator : UInt16) -> (String, String)? 
   if find_unescaped_char(text, separator) is Some(index) {
     Some(
       (
-        text.view(end_offset=index).to_owned(),
-        text.view(start_offset=index + 1).to_owned(),
+        text.exact_view(end=index).to_owned(),
+        text.exact_view(start=index + 1).to_owned(),
       ),
     )
   } else {
@@ -6481,11 +6470,7 @@ fn read_parameter_index(raw : String, start : Int32) -> (String, Int32)? {
   if start >= raw.length() || raw[start] != '[' {
     return None
   }
-  let parser = Parser::new(
-    raw.view(start_offset=start),
-    ParseOptions::default(),
-    [],
-  )
+  let parser = Parser::new(raw.exact_view(start~), ParseOptions::default(), [])
   try {
     if parser.read_assignment_index() is Some(index) {
       Some((index.raw, start + parser.offset))
@@ -6517,7 +6502,7 @@ fn parse_parameter_reference(
   } else {
     return (None, None, start)
   }
-  let name = raw.view(start_offset=start, end_offset=i).to_owned()
+  let name = raw.exact_view(start~, end=i).to_owned()
   match read_parameter_index(raw, i) {
     Some((index, end_)) => (Some(name), Some(parse_array_index(index)), end_)
     None => (Some(name), None, i)
@@ -6530,35 +6515,35 @@ fn parse_parameter_operator(text : String) -> ParameterOperator? {
     return None
   }
   if text.has_prefix(":-") {
-    return Some(DefaultValue(text.view(start_offset=2).to_owned()))
+    return Some(DefaultValue(text.exact_view(start=2).to_owned()))
   }
   if text.has_prefix(":=") {
-    return Some(AssignDefault(text.view(start_offset=2).to_owned()))
+    return Some(AssignDefault(text.exact_view(start=2).to_owned()))
   }
   if text.has_prefix(":?") {
-    return Some(ErrorValue(text.view(start_offset=2).to_owned()))
+    return Some(ErrorValue(text.exact_view(start=2).to_owned()))
   }
   if text.has_prefix(":+") {
-    return Some(AlternateValue(text.view(start_offset=2).to_owned()))
+    return Some(AlternateValue(text.exact_view(start=2).to_owned()))
   }
   if text.has_prefix(":") {
-    let rest = text.view(start_offset=1).to_owned()
+    let rest = text.exact_view(start=1).to_owned()
     match split_unescaped_once(rest, ':') {
       None => return Some(Slice(rest, None))
       Some((offset, length)) => return Some(Slice(offset, Some(length)))
     }
   }
   if text.has_prefix("##") {
-    return Some(RemoveLongestPrefix(text.view(start_offset=2).to_owned()))
+    return Some(RemoveLongestPrefix(text.exact_view(start=2).to_owned()))
   }
   if text.has_prefix("#") {
-    return Some(RemoveShortestPrefix(text.view(start_offset=1).to_owned()))
+    return Some(RemoveShortestPrefix(text.exact_view(start=1).to_owned()))
   }
   if text.has_prefix("%%") {
-    return Some(RemoveLongestSuffix(text.view(start_offset=2).to_owned()))
+    return Some(RemoveLongestSuffix(text.exact_view(start=2).to_owned()))
   }
   if text.has_prefix("%") {
-    return Some(RemoveShortestSuffix(text.view(start_offset=1).to_owned()))
+    return Some(RemoveShortestSuffix(text.exact_view(start=1).to_owned()))
   }
   if text.has_prefix("/") {
     let (mode, offset) = if text.has_prefix("//") {
@@ -6570,7 +6555,7 @@ fn parse_parameter_operator(text : String) -> ParameterOperator? {
     } else {
       (First, 1)
     }
-    let rest = text.view(start_offset=offset).to_owned()
+    let rest = text.exact_view(start=offset).to_owned()
     match split_unescaped_once(rest, '/') {
       None => return Some(Replace(mode, rest, None))
       Some((pattern, replacement)) =>
@@ -6578,7 +6563,7 @@ fn parse_parameter_operator(text : String) -> ParameterOperator? {
     }
   }
   if text.has_prefix("@") {
-    return Some(Transform(text.view(start_offset=1).to_owned()))
+    return Some(Transform(text.exact_view(start=1).to_owned()))
   }
   let (case_mode, offset) = if text.has_prefix("^^") {
     (Some(ParameterCaseMode::UpperAll), 2)
@@ -6596,7 +6581,7 @@ fn parse_parameter_operator(text : String) -> ParameterOperator? {
     (None, 0)
   }
   if case_mode is Some(mode) {
-    let pattern = text.view(start_offset=offset).to_owned()
+    let pattern = text.exact_view(start=offset).to_owned()
     return Some(
       CaseModify(mode, if pattern == "" { None } else { Some(pattern) }),
     )
@@ -6623,7 +6608,7 @@ fn parse_parameter_expansion(raw : String) -> ParameterExpansion {
   }
   let (name, index, next) = parse_parameter_reference(raw, i)
   let operator = if next < view.length() {
-    parse_parameter_operator(raw.view(start_offset=next).to_owned())
+    parse_parameter_operator(raw.exact_view(start=next).to_owned())
   } else {
     None
   }
@@ -6638,7 +6623,7 @@ fn parse_parameter_expansion(raw : String) -> ParameterExpansion {
 
 ///|
 fn parse_text_parts(text : String) -> Array[WordPart] {
-  let parser = Parser::new(text.view(), ParseOptions::default(), [])
+  let parser = Parser::new(text[:], ParseOptions::default(), [])
   parser.parse_text_parts_until_eof() catch {
     _ => [Literal(text)]
   }
@@ -6647,7 +6632,7 @@ fn parse_text_parts(text : String) -> Array[WordPart] {
 ///|
 /// Parses a string as a single shell word fragment.
 pub fn parse_text_as_word(text : String) -> Word {
-  let parser = Parser::new(text.view(), ParseOptions::default(), [])
+  let parser = Parser::new(text[:], ParseOptions::default(), [])
   try {
     let parts = parser.parse_text_parts_until_eof()
     {
@@ -6739,8 +6724,8 @@ fn make_fragment_word(
 
 ///|
 fn read_arithmetic_fragment(raw : String, start : Int32) -> (Word, Int32)? {
-  let source = raw.view(start_offset=start).to_owned()
-  let parser = Parser::new(source.view(), ParseOptions::default(), [])
+  guard raw.get_view(start~) is Some(source) else { return None }
+  let parser = Parser::new(source, ParseOptions::default(), [])
   try {
     match parser.peek() {
       Some('\'') => {
@@ -6748,7 +6733,7 @@ fn read_arithmetic_fragment(raw : String, start : Int32) -> (Word, Int32)? {
         ignore(parser.advance_one())
         let text = parser.read_until_single_quote(quote_start)
         let end_ = parser.position()
-        let fragment = source.view(end_offset=parser.offset).to_owned()
+        let fragment = source.exact_view(end=parser.offset).to_owned()
         Some(
           (
             make_fragment_word(fragment, end_, [SingleQuoted(text)]),
@@ -6761,7 +6746,7 @@ fn read_arithmetic_fragment(raw : String, start : Int32) -> (Word, Int32)? {
         ignore(parser.advance_one())
         let parts = parser.read_double_quoted_parts(quote_start)
         let end_ = parser.position()
-        let fragment = source.view(end_offset=parser.offset).to_owned()
+        let fragment = source.exact_view(end=parser.offset).to_owned()
         Some(
           (
             make_fragment_word(fragment, end_, [DoubleQuoted(parts)]),
@@ -6774,7 +6759,7 @@ fn read_arithmetic_fragment(raw : String, start : Int32) -> (Word, Int32)? {
         parser.consume_backquote_start()
         let script = parser.read_backquoted_script(false, quote_start)
         let end_ = parser.position()
-        let fragment = source.view(end_offset=parser.offset).to_owned()
+        let fragment = source.exact_view(end=parser.offset).to_owned()
         Some(
           (
             make_fragment_word(fragment, end_, [BackQuoted(script)]),
@@ -6785,7 +6770,7 @@ fn read_arithmetic_fragment(raw : String, start : Int32) -> (Word, Int32)? {
       Some('$') =>
         if parser.parse_dollar_part() is Some(part) {
           let end_ = parser.position()
-          let fragment = source.view(end_offset=parser.offset).to_owned()
+          let fragment = source.exact_view(end=parser.offset).to_owned()
           Some(
             (make_fragment_word(fragment, end_, [part]), start + parser.offset),
           )
@@ -6794,13 +6779,14 @@ fn read_arithmetic_fragment(raw : String, start : Int32) -> (Word, Int32)? {
         }
       Some('\\') => {
         ignore(parser.advance_one())
-        if parser.peek() is Some(next) {
-          ignore(parser.advance_one())
+        if source.get_char(parser.offset) is Some(next) {
+          let text = next.to_string()
+          parser.advance_n(text.length())
           let end_ = parser.position()
-          let fragment = source.view(end_offset=parser.offset).to_owned()
+          let fragment = source.exact_view(end=parser.offset).to_owned()
           Some(
             (
-              make_fragment_word(fragment, end_, [single_char_literal(next)]),
+              make_fragment_word(fragment, end_, [Literal(text)]),
               start + parser.offset,
             ),
           )
@@ -6864,20 +6850,20 @@ fn split_top_level_shell_text(
         brace_depth == 0 &&
         paren_depth == 0 &&
         bracket_depth == 0 {
-        parts.push(text.view(start_offset=start, end_offset=i).to_owned())
+        parts.push(text.exact_view(start~, end=i).to_owned())
         start = i + 1
       }
     }
     i += 1
   }
-  parts.push(text.view(start_offset=start).to_owned())
+  parts.push(text.exact_view(start~).to_owned())
   parts
 }
 
 ///|
 fn parse_extglob_pattern(raw : String) -> ExtGlobPattern {
   let inner = if raw.length() >= 3 {
-    raw.view(start_offset=2, end_offset=raw.length() - 1).to_owned()
+    raw.exact_view(start=2, end=raw.length() - 1).to_owned()
   } else {
     ""
   }
@@ -6887,7 +6873,7 @@ fn parse_extglob_pattern(raw : String) -> ExtGlobPattern {
   {
     raw,
     operator: if raw.length() > 0 {
-      raw.view(end_offset=1).to_owned()
+      raw.exact_view(end=1).to_owned()
     } else {
       ""
     },
@@ -6898,7 +6884,7 @@ fn parse_extglob_pattern(raw : String) -> ExtGlobPattern {
 ///|
 fn parse_brace_expansion(raw : String) -> BraceExpansion {
   let inner = if raw.length() >= 2 {
-    raw.view(start_offset=1, end_offset=raw.length() - 1).to_owned()
+    raw.exact_view(start=1, end=raw.length() - 1).to_owned()
   } else {
     ""
   }
@@ -6910,10 +6896,9 @@ fn parse_brace_expansion(raw : String) -> BraceExpansion {
 
 ///|
 fn arithmetic_operator_len_at(source : StringView, start : Int32) -> Int32 {
-  if start >= source.length() {
+  guard start < source.length() && source.get_view(start~) is Some(view) else {
     return 0
   }
-  let view = source.view(start_offset=start)
   for
     op in [
       ">>=", "<<=", "**", "++", "--", "&&", "||", "<<", ">>", "<=", ">=", "==", "!=",
@@ -6933,11 +6918,7 @@ fn read_balanced_paren_segment(raw : String, start : Int32) -> (String, Int32)? 
   if start >= view.length() || view[start] != '(' {
     return None
   }
-  let parser = Parser::new(
-    raw.view(start_offset=start),
-    ParseOptions::default(),
-    [],
-  )
+  let parser = Parser::new(raw.exact_view(start~), ParseOptions::default(), [])
   ignore(parser.advance_one())
   let mut depth = 1
   while parser.peek() is Some(ch) {
@@ -6960,7 +6941,7 @@ fn read_balanced_paren_segment(raw : String, start : Int32) -> (String, Int32)? 
         ignore(parser.advance_one())
         return Some(
           (
-            raw.view(start_offset=start + 1, end_offset=end_).to_owned(),
+            raw.exact_view(start=start + 1, end=end_).to_owned(),
             start + parser.offset,
           ),
         )
@@ -7001,9 +6982,7 @@ pub fn parse_arithmetic_expr(raw : String) -> ArithmeticExpr {
     let op_len = arithmetic_operator_len_at(raw[:], i)
     if op_len > 0 {
       push_arithmetic_literal(tokens, literal)
-      tokens.push(
-        Operator(raw.view(start_offset=i, end_offset=i + op_len).to_owned()),
-      )
+      tokens.push(Operator(raw.exact_view(start=i, end=i + op_len).to_owned()))
       i += op_len
       continue
     }
@@ -7021,7 +7000,7 @@ pub fn parse_arithmetic_expr(raw : String) -> ArithmeticExpr {
     if is_digit(ch) {
       push_arithmetic_literal(tokens, literal)
       let end_ = arithmetic_literal_end(raw, i)
-      tokens.push(Literal(raw.view(start_offset=i, end_offset=end_).to_owned()))
+      tokens.push(Literal(raw.exact_view(start=i, end=end_).to_owned()))
       i = end_
       continue
     }
@@ -7044,10 +7023,7 @@ pub fn parse_arithmetic_expr(raw : String) -> ArithmeticExpr {
         }
       }
       tokens.push(
-        Variable(
-          raw.view(start_offset=start, end_offset=name_end).to_owned(),
-          indexes,
-        ),
+        Variable(raw.exact_view(start~, end=name_end).to_owned(), indexes),
       )
       continue
     }
@@ -7406,13 +7382,6 @@ fn push_word_literal(parts : Array[WordPart], literal : StringBuilder) -> Unit {
 }
 
 ///|
-fn single_char_literal(ch : UInt16) -> WordPart {
-  let buf = StringBuilder()
-  buf.write_char(ch.unsafe_to_char())
-  Literal(buf.to_string())
-}
-
-///|
 fn is_shellcheck_named_escape_target(ch : UInt16) -> Bool {
   ch == 'n' || ch == 't' || ch == 'r'
 }
@@ -7506,6 +7475,9 @@ fn Parser::append_unquoted_escape(
   match self.peek() {
     Some('\n') | Some('\r') => ignore(self.consume_newline())
     Some(next) => {
+      let escaped = self.source
+        .get_char(self.offset)
+        .unwrap_or(next.unsafe_to_char())
       if next == ' ' && self.has_only_line_whitespace_until_break() {
         self.emit_diagnostic(
           Error,
@@ -7518,21 +7490,22 @@ fn Parser::append_unquoted_escape(
           self.emit_diagnostic(
             Warning,
             backslash_pos,
-            "\\\{next.unsafe_to_char()} is just literal '\{next.unsafe_to_char()}' here. For \{shellcheck_named_escape_name(next)}, use \{shellcheck_named_escape_alternative(next)} instead.",
+            "\\\{escaped} is just literal '\{escaped}' here. For \{shellcheck_named_escape_name(next)}, use \{shellcheck_named_escape_alternative(next)} instead.",
             Some(1012),
           )
         } else {
           self.emit_diagnostic(
             Info,
             backslash_pos,
-            "This \\\{next.unsafe_to_char()} will be a regular '\{next.unsafe_to_char()}' in this context.",
+            "This \\\{escaped} will be a regular '\{escaped}' in this context.",
             Some(1001),
           )
         }
       }
       push_word_literal(parts, literal)
-      parts.push(single_char_literal(next))
-      ignore(self.advance_one())
+      let text = escaped.to_string()
+      parts.push(Literal(text))
+      self.advance_n(text.length())
     }
     None => raise self.unexpected_end(context)
   }
@@ -7597,7 +7570,7 @@ fn parse_nested_script_text(
   options : ParseOptions,
   source_stack : Array[String],
 ) -> NestedScriptParseResult raise ParseError {
-  let parser = Parser::new(source.view(), options, source_stack)
+  let parser = Parser::new(source[:], options, source_stack)
   let script = parser.parse_script([], None)
   parser.skip_command_gaps()
   parser.ensure_no_pending_heredocs()
@@ -7782,9 +7755,7 @@ fn Parser::read_dollar_bracket_content(
     let nested_start = self.offset
     if self.skip_shell_nested_segment(context) {
       content.write_string(
-        self.source
-        .view(start_offset=nested_start, end_offset=self.offset)
-        .to_owned(),
+        self.source.exact_view(start=nested_start, end=self.offset).to_owned(),
       )
       continue
     }
@@ -8561,9 +8532,7 @@ fn Parser::read_arithmetic_expansion(self : Parser) -> String raise ParseError {
     let nested_start = self.offset
     if self.skip_shell_nested_segment("arithmetic expansion") {
       content.write_string(
-        self.source
-        .view(start_offset=nested_start, end_offset=self.offset)
-        .to_owned(),
+        self.source.exact_view(start=nested_start, end=self.offset).to_owned(),
       )
       continue
     }
@@ -8683,7 +8652,7 @@ fn strip_leading_tabs(input : String) -> String {
   while i < view.length() && view[i] == '\t' {
     i += 1
   }
-  input.view(start_offset=i).to_owned()
+  input.exact_view(start=i).to_owned()
 }
 
 ///|
@@ -8693,7 +8662,7 @@ fn strip_leading_space_tabs(input : String) -> String {
   while i < view.length() && (view[i] == ' ' || view[i] == '\t') {
     i += 1
   }
-  input.view(start_offset=i).to_owned()
+  input.exact_view(start=i).to_owned()
 }
 
 ///|
@@ -8755,7 +8724,7 @@ fn classify_here_doc_near_match(
   }
 
   if !strip_tabs && trimmed_ws.has_prefix(delimiter) && trimmed_ws != line {
-    let rest = trimmed_ws.view(start_offset=delimiter.length()).to_owned()
+    let rest = trimmed_ws.exact_view(start=delimiter.length()).to_owned()
     if rest == "" {
       return Some(
         (
@@ -8768,7 +8737,7 @@ fn classify_here_doc_near_match(
   let candidate = if strip_tabs { strip_leading_tabs(line) } else { line }
   if candidate.has_prefix(delimiter) {
     let delimiter_column = line.length() - candidate.length()
-    let rest = candidate.view(start_offset=delimiter.length()).to_owned()
+    let rest = candidate.exact_view(start=delimiter.length()).to_owned()
     if rest == "" {
       return None
     }
@@ -8826,9 +8795,7 @@ fn Parser::read_line(self : Parser) -> (String, Bool) {
     }
     ignore(self.advance_one())
   }
-  let line = self.source
-    .view(start_offset=start, end_offset=self.offset)
-    .to_owned()
+  let line = self.source.exact_view(start~, end=self.offset).to_owned()
   let has_newline = self.consume_newline()
   (line, has_newline)
 }
@@ -8941,9 +8908,7 @@ fn Parser::read_pending_heredocs(self : Parser) -> Unit {
       }
       if compare.has_prefix(entry.delimiter) {
         let delimiter_column = line.length() - compare.length()
-        let rest = compare
-          .view(start_offset=entry.delimiter.length())
-          .to_owned()
+        let rest = compare.exact_view(start=entry.delimiter.length()).to_owned()
         if all_space_tabs(rest) {
           let diagnostic = {
             span: span_at(
@@ -8995,7 +8960,7 @@ fn Parser::read_pending_heredocs(self : Parser) -> Unit {
     let parts = if !terminated || entry.quoted {
       None
     } else {
-      let parser = Parser::new(text.view(), self.options, self.source_stack)
+      let parser = Parser::new(text[:], self.options, self.source_stack)
       try {
         let parts = parser.parse_here_doc_parts()
         for diagnostic in parser.diagnostics {
@@ -9085,7 +9050,7 @@ fn dirname(path : String) -> String {
   match slash {
     None => "."
     Some(0) => "/"
-    Some(index) => path.view(end_offset=index).to_owned()
+    Some(index) => path.exact_view(end=index).to_owned()
   }
 }
 
@@ -9203,7 +9168,7 @@ fn adjust_source_path(path : String, current : String?) -> String {
   if path == "SCRIPTDIR" {
     dir
   } else if path.has_prefix("SCRIPTDIR/") {
-    join_path(dir, path.view(start_offset=10).to_owned())
+    join_path(dir, path.exact_view(start=10).to_owned())
   } else {
     path
   }
@@ -9222,7 +9187,7 @@ fn resolve_source_input(
   // ShellCheck searches the direct path first, then CLI paths and directives.
   // Absolute source names are also searched relative to each search directory.
   let relative = if path.has_prefix("/") {
-    path.view(start_offset=1).to_owned()
+    path.exact_view(start=1).to_owned()
   } else {
     path
   }
@@ -10628,7 +10593,7 @@ fn parse_script_with_options_internal(
     parent: options.parent,
   })
   let base = Position::new(0, 1, 1, source_id~)
-  let parser = Parser::new(source.view(), options, stack)
+  let parser = Parser::new(source[:], options, stack)
   try {
     let (has_bom, shebang, annotations) = parser.parse_leading_metadata()
     parser.file_annotations = copy_annotations(annotations)
@@ -10821,7 +10786,7 @@ fn config_line_is_ignorable(line : String) -> Bool {
     return true
   }
   view[start] == '#' &&
-  !is_shellcheck_annotation_comment(line.view(start_offset=start).to_owned())
+  !is_shellcheck_annotation_comment(line.exact_view(start~).to_owned())
 }
 
 ///|

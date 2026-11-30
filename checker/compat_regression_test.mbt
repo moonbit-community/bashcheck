@@ -1,4 +1,5 @@
 ///|
+#derive(Eq, Debug)
 struct CompatDiagnostic {
   severity : String
   code : Int32
@@ -7,7 +8,7 @@ struct CompatDiagnostic {
   column : Int32
   end_column : Int32
   message : String
-} derive(Eq, Debug)
+}
 
 ///|
 fn compat_diagnostic(
@@ -147,6 +148,31 @@ fn assert_compat_case_with_spec(
 ///|
 fn assert_no_compat_case(label : String, source : String) -> Unit {
   assert_compat_case(label, source, [])
+}
+
+///|
+test "diagnostics preserve supplementary Unicode characters and UTF-16 columns" {
+  assert_compat_case(
+    "supplementary Unicode",
+    (
+      #|#!/bin/bash
+      #|echo \🙂$1
+      #|echo "${🧪}"
+      #|echo $((\🙂+1))
+      #|
+    ),
+    [
+      compat_info(
+        1001, 2, 6, 6, "This \\🙂 will be a regular '🙂' in this context.",
+      ),
+      compat_info(
+        2086, 2, 9, 11, "Double quote to prevent globbing and word splitting.",
+      ),
+      compat_error(
+        2296, 3, 9, 11, "Parameter expansions can't start with 🧪. Double check syntax.",
+      ),
+    ],
+  )
 }
 
 ///|

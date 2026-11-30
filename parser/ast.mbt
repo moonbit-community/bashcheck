@@ -1,11 +1,12 @@
 ///|
 /// A concrete location in the original source text.
+#derive(Eq, Debug)
 pub struct Position {
   source_id : Int32
   offset : Int32
   line : Int32
   column : Int32
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -30,10 +31,11 @@ pub fn Position::new(
 
 ///|
 /// A source range with start and end positions.
+#derive(Eq, Debug)
 pub struct Span {
   start : Position
   end : Position
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -53,11 +55,12 @@ pub fn Span::new(start : Position, end_ : Position) -> Span {
 
 ///|
 /// Severity used by parser and config diagnostics.
+#derive(Eq, Debug)
 pub enum DiagnosticSeverity {
   Error
   Warning
   Info
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -71,12 +74,13 @@ pub extend DiagnosticSeverity with Debug::{to_repr}
 
 ///|
 /// A diagnostic produced while parsing shell source or config directives.
+#derive(Eq, Debug)
 pub struct Diagnostic {
   span : Span
   severity : DiagnosticSeverity
   code : Int32?
   message : String
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -90,6 +94,7 @@ pub extend Diagnostic with Debug::{to_repr}
 
 ///|
 /// Options that control sourced-file resolution and parser behavior.
+#derive(Eq, Debug)
 pub(all) struct ParseOptions {
   sourced : Bool
   allow_inline_external_sources : Bool
@@ -106,7 +111,7 @@ pub(all) struct ParseOptions {
   sources : Array[SourceFile]
   parent : (Int32, Span)?
   source_depth : Int32
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -120,12 +125,13 @@ pub extend ParseOptions with Debug::{to_repr}
 
 ///|
 /// A parse result that preserves both the parsed script and any diagnostics.
+#derive(Eq, Debug)
 pub struct ParseReport {
   script : Script?
   diagnostics : Array[Diagnostic]
   requests : Array[SourceRequest]
   sources : Array[SourceFile]
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -139,10 +145,11 @@ pub extend ParseReport with Debug::{to_repr}
 
 ///|
 /// The result of parsing config-style annotations from comments or rc files.
+#derive(Eq, Debug)
 pub struct ConfigParseReport {
   annotations : Array[Annotation]
   diagnostics : Array[Diagnostic]
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -215,13 +222,14 @@ pub fn ParseOptions::new(
 
 ///|
 /// The root AST node for an entire shell input.
+#derive(Eq, Debug)
 pub struct Script {
   span : Span
   has_bom : Bool
   shebang : String?
   annotations : Array[Annotation]
   items : Array[ListItem]
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -235,6 +243,7 @@ pub extend Script with Debug::{to_repr}
 
 ///|
 /// ShellCheck-style directives extracted from comments.
+#derive(Eq, Debug)
 pub enum Annotation {
   Disable(String)
   Enable(String)
@@ -243,7 +252,7 @@ pub enum Annotation {
   SourcePath(String)
   ExternalSources(Bool)
   ExtendedAnalysis(Bool)
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -257,12 +266,13 @@ pub extend Annotation with Debug::{to_repr}
 
 ///|
 /// One top-level list item together with its attached annotations.
+#derive(Eq, Debug)
 pub struct ListItem {
   span : Span
   annotations : Array[Annotation]
   and_or : AndOrList
   terminator : Terminator?
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -276,10 +286,11 @@ pub extend ListItem with Debug::{to_repr}
 
 ///|
 /// Terminators that can follow a list item.
+#derive(Eq, Debug)
 pub enum Terminator {
   Sequential
   Background
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -293,11 +304,12 @@ pub extend Terminator with Debug::{to_repr}
 
 ///|
 /// A pipeline chain connected by `&&` and `||`.
+#derive(Eq, Debug)
 pub struct AndOrList {
   span : Span
   head : Pipeline
   tail : Array[(AndOrOperator, Pipeline)]
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -311,10 +323,11 @@ pub extend AndOrList with Debug::{to_repr}
 
 ///|
 /// Logical operators that connect pipelines inside an and-or list.
+#derive(Eq, Debug)
 pub enum AndOrOperator {
   AndIf
   OrIf
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -328,11 +341,12 @@ pub extend AndOrOperator with Debug::{to_repr}
 
 ///|
 /// A pipeline together with the operators between its segments.
+#derive(Eq, Debug)
 pub struct Pipeline {
   span : Span
   segments : Array[PipelineSegment]
   operators : Array[PipeOperator]
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -346,11 +360,12 @@ pub extend Pipeline with Debug::{to_repr}
 
 ///|
 /// One stage in a pipeline, including any leading `!` negation.
+#derive(Eq, Debug)
 pub struct PipelineSegment {
   span : Span
   bangs : Int32
   command : Command
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -364,10 +379,11 @@ pub extend PipelineSegment with Debug::{to_repr}
 
 ///|
 /// Pipe operators supported by the parser.
+#derive(Eq, Debug)
 pub enum PipeOperator {
   Pipe
   PipeAndStderr
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -381,11 +397,12 @@ pub extend PipeOperator with Debug::{to_repr}
 
 ///|
 /// A parsed command together with its trailing redirections.
+#derive(Eq, Debug)
 pub struct Command {
   span : Span
   kind : CommandKind
   redirects : Array[Redirection]
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -399,6 +416,7 @@ pub extend Command with Debug::{to_repr}
 
 ///|
 /// All command forms recognized by the parser.
+#derive(Eq, Debug)
 pub enum CommandKind {
   Simple(SimpleCommand)
   Source(SourceCommand)
@@ -417,7 +435,7 @@ pub enum CommandKind {
   Function(FunctionDef)
   CoProc(CoProcClause)
   BatsTest(BatsTestClause)
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -431,10 +449,11 @@ pub extend CommandKind with Debug::{to_repr}
 
 ///|
 /// A simple command consisting of assignments and ordinary words.
+#derive(Eq, Debug)
 pub struct SimpleCommand {
   assignments : Array[Assignment]
   words : Array[Word]
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -448,6 +467,7 @@ pub extend SimpleCommand with Debug::{to_repr}
 
 ///|
 /// A parsed `.` or `source` command, optionally with resolved include data.
+#derive(Eq, Debug)
 pub struct SourceCommand {
   assignments : Array[Assignment]
   keyword : String
@@ -456,7 +476,7 @@ pub struct SourceCommand {
   args : Array[Word]
   resolved_path : String?
   included : Script?
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -470,10 +490,11 @@ pub extend SourceCommand with Debug::{to_repr}
 
 ///|
 /// A tokenized shell arithmetic expression.
+#derive(Eq, Debug)
 pub struct ArithmeticExpr {
   raw : String
   tokens : Array[ArithmeticToken]
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -487,13 +508,14 @@ pub extend ArithmeticExpr with Debug::{to_repr}
 
 ///|
 /// One token inside an arithmetic expression.
+#derive(Eq, Debug)
 pub enum ArithmeticToken {
   Literal(String)
   Operator(String)
   Variable(String, Array[ArrayIndex])
   Expansion(Word)
   Group(ArithmeticExpr)
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -507,11 +529,12 @@ pub extend ArithmeticToken with Debug::{to_repr}
 
 ///|
 /// An array index as written in shell syntax.
+#derive(Eq, Debug)
 pub struct ArrayIndex {
   raw : String
   parts : Array[WordPart]
   arithmetic : ArithmeticExpr?
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -525,10 +548,11 @@ pub extend ArrayIndex with Debug::{to_repr}
 
 ///|
 /// The `time` reserved word together with its flags and body.
+#derive(Eq, Debug)
 pub struct TimeClause {
   flags : Array[Word]
   body : Pipeline
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -542,13 +566,14 @@ pub extend TimeClause with Debug::{to_repr}
 
 ///|
 /// A shell variable assignment.
+#derive(Eq, Debug)
 pub struct Assignment {
   span : Span
   name : String
   indexes : Array[ArrayIndex]
   append : Bool
   value : AssignmentValue
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -562,11 +587,12 @@ pub extend Assignment with Debug::{to_repr}
 
 ///|
 /// Possible right-hand sides of an assignment.
+#derive(Eq, Debug)
 pub enum AssignmentValue {
   Empty
   Word(Word)
   ArrayLiteral(Array[ArrayElement])
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -580,11 +606,12 @@ pub extend AssignmentValue with Debug::{to_repr}
 
 ///|
 /// One element in an array literal assignment.
+#derive(Eq, Debug)
 pub struct ArrayElement {
   indexes : Array[ArrayIndex]
   append : Bool
   value : AssignmentValue
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -598,10 +625,11 @@ pub extend ArrayElement with Debug::{to_repr}
 
 ///|
 /// A parsed `if` / `elif` / `else` clause.
+#derive(Eq, Debug)
 pub struct IfClause {
   arms : Array[IfArm]
   else_body : Script?
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -615,10 +643,11 @@ pub extend IfClause with Debug::{to_repr}
 
 ///|
 /// One conditional arm inside an `if` clause.
+#derive(Eq, Debug)
 pub struct IfArm {
   condition : Script
   body : Script
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -632,10 +661,11 @@ pub extend IfArm with Debug::{to_repr}
 
 ///|
 /// The shared representation of `while` and `until` loops.
+#derive(Eq, Debug)
 pub struct LoopClause {
   condition : Script
   body : Script
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -649,11 +679,12 @@ pub extend LoopClause with Debug::{to_repr}
 
 ///|
 /// A `for name in ...` loop.
+#derive(Eq, Debug)
 pub struct ForClause {
   name : String
   values : Array[Word]
   body : Script
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -667,12 +698,13 @@ pub extend ForClause with Debug::{to_repr}
 
 ///|
 /// A C-style arithmetic `for ((...))` loop.
+#derive(Eq, Debug)
 pub struct ArithmeticForClause {
   init : ArithmeticExpr
   condition : ArithmeticExpr
   step : ArithmeticExpr
   body : Script
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -686,11 +718,12 @@ pub extend ArithmeticForClause with Debug::{to_repr}
 
 ///|
 /// A Bash `select` loop.
+#derive(Eq, Debug)
 pub struct SelectClause {
   name : String
   values : Array[Word]
   body : Script
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -704,10 +737,11 @@ pub extend SelectClause with Debug::{to_repr}
 
 ///|
 /// A parsed `case` command.
+#derive(Eq, Debug)
 pub struct CaseClause {
   word : Word
   items : Array[CaseItem]
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -721,11 +755,12 @@ pub extend CaseClause with Debug::{to_repr}
 
 ///|
 /// One pattern arm inside a `case` command.
+#derive(Eq, Debug)
 pub struct CaseItem {
   patterns : Array[Word]
   body : Script
   separator : CaseSeparator
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -739,11 +774,12 @@ pub extend CaseItem with Debug::{to_repr}
 
 ///|
 /// The terminator used after a `case` arm body.
+#derive(Eq, Debug)
 pub enum CaseSeparator {
   Break
   FallThrough
   Continue
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -757,10 +793,11 @@ pub extend CaseSeparator with Debug::{to_repr}
 
 ///|
 /// The syntactic form of a condition command.
+#derive(Eq, Debug)
 pub enum ConditionKind {
   SingleBracket
   DoubleBracket
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -774,11 +811,12 @@ pub extend ConditionKind with Debug::{to_repr}
 
 ///|
 /// A parsed `[` or `[[` condition command.
+#derive(Eq, Debug)
 pub struct ConditionCommand {
   kind : ConditionKind
   raw : String
   expr : ConditionExpr
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -792,10 +830,11 @@ pub extend ConditionCommand with Debug::{to_repr}
 
 ///|
 /// One logical operator inside a condition expression.
+#derive(Eq, Debug)
 pub struct ConditionLogicalOperator {
   text : String
   span : Span
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -809,6 +848,7 @@ pub extend ConditionLogicalOperator with Debug::{to_repr}
 
 ///|
 /// The expression tree produced for a condition command.
+#derive(Eq, Debug)
 pub enum ConditionExpr {
   Empty
   Word(Word)
@@ -818,7 +858,7 @@ pub enum ConditionExpr {
   Not(ConditionExpr)
   And(ConditionLogicalOperator, ConditionExpr, ConditionExpr)
   Or(ConditionLogicalOperator, ConditionExpr, ConditionExpr)
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -832,10 +872,11 @@ pub extend ConditionExpr with Debug::{to_repr}
 
 ///|
 /// A standalone arithmetic command such as `((expr))`.
+#derive(Eq, Debug)
 pub struct ArithmeticCommand {
   raw : String
   expr : ArithmeticExpr
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -849,10 +890,11 @@ pub extend ArithmeticCommand with Debug::{to_repr}
 
 ///|
 /// A Bash `coproc` clause.
+#derive(Eq, Debug)
 pub struct CoProcClause {
   name : Word?
   body : Command
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -866,10 +908,11 @@ pub extend CoProcClause with Debug::{to_repr}
 
 ///|
 /// A Bats `@test` clause.
+#derive(Eq, Debug)
 pub struct BatsTestClause {
   name : String
   body : Script
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -883,12 +926,13 @@ pub extend BatsTestClause with Debug::{to_repr}
 
 ///|
 /// A shell function definition.
+#derive(Eq, Debug)
 pub struct FunctionDef {
   name : String
   uses_keyword : Bool
   has_parentheses : Bool
   body : Command
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -902,12 +946,13 @@ pub extend FunctionDef with Debug::{to_repr}
 
 ///|
 /// A parsed IO redirection attached to a command.
+#derive(Eq, Debug)
 pub struct Redirection {
   span : Span
   source : RedirectionSource?
   op : RedirectionOperator
   target : RedirectionTarget
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -921,11 +966,12 @@ pub extend Redirection with Debug::{to_repr}
 
 ///|
 /// The explicit source FD or pseudo-source of a redirection.
+#derive(Eq, Debug)
 pub enum RedirectionSource {
   Fd(Int32)
   Named(String)
   All
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -939,6 +985,7 @@ pub extend RedirectionSource with Debug::{to_repr}
 
 ///|
 /// Redirection operators supported by the parser.
+#derive(Eq, Debug)
 pub enum RedirectionOperator {
   Read
   Write
@@ -950,7 +997,7 @@ pub enum RedirectionOperator {
   HereString
   DupInput
   DupOutput
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -964,10 +1011,11 @@ pub extend RedirectionOperator with Debug::{to_repr}
 
 ///|
 /// The target of a redirection.
+#derive(Eq, Debug)
 pub enum RedirectionTarget {
   Word(Word)
   HereDoc(HereDoc)
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -981,13 +1029,14 @@ pub extend RedirectionTarget with Debug::{to_repr}
 
 ///|
 /// A parsed here-document body and delimiter metadata.
+#derive(Eq, Debug)
 pub struct HereDoc {
   delimiter : String
   quoted : Bool
   strip_tabs : Bool
   body : String
   parts : Array[WordPart]?
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -1001,11 +1050,12 @@ pub extend HereDoc with Debug::{to_repr}
 
 ///|
 /// An extended glob pattern such as `@(a|b)`.
+#derive(Eq, Debug)
 pub struct ExtGlobPattern {
   raw : String
   operator : String
   alternatives : Array[Word]
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -1019,10 +1069,11 @@ pub extend ExtGlobPattern with Debug::{to_repr}
 
 ///|
 /// A brace expansion such as `{a,b}`.
+#derive(Eq, Debug)
 pub struct BraceExpansion {
   raw : String
   elements : Array[Word]
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -1036,11 +1087,12 @@ pub extend BraceExpansion with Debug::{to_repr}
 
 ///|
 /// A shell word together with its parsed parts.
+#derive(Eq, Debug)
 pub struct Word {
   span : Span
   source : String
   parts : Array[WordPart]
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -1054,6 +1106,7 @@ pub extend Word with Debug::{to_repr}
 
 ///|
 /// The building blocks that make up a parsed shell word.
+#derive(Eq, Debug)
 pub enum WordPart {
   Literal(String)
   SingleQuoted(String)
@@ -1072,7 +1125,7 @@ pub enum WordPart {
   ProcessSubstitution(String, Script)
   BraceExpansion(BraceExpansion)
   Glob(String)
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -1086,6 +1139,7 @@ pub extend WordPart with Debug::{to_repr}
 
 ///|
 /// A braced parameter expansion such as `${name:-default}`.
+#derive(Eq, Debug)
 pub struct ParameterExpansion {
   raw : String
   length_prefix : Bool
@@ -1093,7 +1147,7 @@ pub struct ParameterExpansion {
   name : String?
   index : ArrayIndex?
   operator : ParameterOperator?
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -1107,6 +1161,7 @@ pub extend ParameterExpansion with Debug::{to_repr}
 
 ///|
 /// The operator applied within a parameter expansion.
+#derive(Eq, Debug)
 pub enum ParameterOperator {
   Slice(String, String?)
   DefaultValue(String)
@@ -1122,7 +1177,7 @@ pub enum ParameterOperator {
   Transform(String)
   CaseModify(ParameterCaseMode, String?)
   Raw(String)
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -1136,12 +1191,13 @@ pub extend ParameterOperator with Debug::{to_repr}
 
 ///|
 /// Replacement modes for `${var/pat/repl}` expansions.
+#derive(Eq, Debug)
 pub enum ParameterReplaceMode {
   First
   All
   Prefix
   Suffix
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -1155,10 +1211,11 @@ pub extend ParameterReplaceMode with Debug::{to_repr}
 
 ///|
 /// Name-list modes for `${!prefix*}` and `${!prefix@}`.
+#derive(Eq, Debug)
 pub enum ParameterNamesMode {
   Star
   At
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -1172,6 +1229,7 @@ pub extend ParameterNamesMode with Debug::{to_repr}
 
 ///|
 /// Case-modification modes for `${var^^}`-style expansions.
+#derive(Eq, Debug)
 pub enum ParameterCaseMode {
   UpperFirst
   UpperAll
@@ -1179,7 +1237,7 @@ pub enum ParameterCaseMode {
   LowerAll
   ToggleFirst
   ToggleAll
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -1194,19 +1252,21 @@ pub extend ParameterCaseMode with Debug::{to_repr}
 ///|
 /// A filesystem lookup requested by the pure parser. The driver resolves aliases
 /// before checking permission, and caches text and read failures independently.
+#derive(Eq, Debug)
 pub struct SourceRequest {
   path : String
   external_sources : Bool
-} derive(Eq, Debug)
+}
 
 ///|
 /// One parse instance. Text can be shared by filename while each include retains
 /// its own parent location and directive scope.
+#derive(Eq, Debug)
 pub struct SourceFile {
   filename : String
   source : String
   parent : (Int32, Span)?
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated

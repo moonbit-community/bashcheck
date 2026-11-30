@@ -1,9 +1,10 @@
 ///|
 /// The rendered output and process exit code produced by the CLI driver.
+#derive(Eq, Debug)
 pub struct CliOutcome {
   output : String
   exit_code : Int32
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -23,12 +24,13 @@ pub fn CliOutcome::new(output : String, exit_code : Int32) -> CliOutcome {
 
 ///|
 /// High-level actions supported by the CLI driver.
+#derive(Eq, Debug)
 pub(all) enum CliAction {
   Run
   ShowHelp
   ShowVersion
   ListOptional
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -362,7 +364,7 @@ fn path_dirname(path : String) -> String {
   match slash {
     None => "."
     Some(0) => "/"
-    Some(index) => path.view(end_offset=index).to_owned()
+    Some(index) => path.exact_view(end=index).to_owned()
   }
 }
 

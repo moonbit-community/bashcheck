@@ -1,5 +1,6 @@
 ///|
 /// Output formats supported by the public formatter API and CLI.
+#derive(Eq, Debug)
 pub enum OutputFormat {
   Tty
   Json
@@ -8,7 +9,7 @@ pub enum OutputFormat {
   CheckStyle
   Quiet
   Diff
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -22,10 +23,11 @@ pub extend OutputFormat with Debug::{to_repr}
 
 ///|
 /// Formatting knobs shared by multiple output renderers.
+#derive(Eq, Debug)
 pub struct FormatOptions {
   wiki_link_count : Int32
   enable_color : Bool
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -154,13 +156,13 @@ fn split_lines(source : String) -> Array[String] {
   let mut i = 0
   while i < view.length() {
     if view[i] == '\n' {
-      lines.push(source.view(start_offset=start, end_offset=i).to_owned())
+      lines.push(source.exact_view(start~, end=i).to_owned())
       start = i + 1
     }
     i += 1
   }
   if start < view.length() {
-    lines.push(source.view(start_offset=start).to_owned())
+    lines.push(source.exact_view(start~).to_owned())
   }
   lines
 }
@@ -214,9 +216,9 @@ fn shorten_text(text : String, max_length : Int32) -> String {
   if text.length() <= max_length {
     text
   } else if max_length <= 3 {
-    text.view(end_offset=max_length).to_owned()
+    text.clamped_view(end=max_length).to_owned()
   } else {
-    text.view(end_offset=max_length - 3).to_owned() + "..."
+    text.clamped_view(end=max_length - 3).to_owned() + "..."
   }
 }
 

@@ -20,7 +20,7 @@ fn control_flow_word_parameters(
   match @cfg.ast_ref_of(cfg, id) {
     Some(Word(_))
     | Some(
-      WordPart(DoubleQuoted(_) | DollarDoubleQuoted(_) | BracedParameter(_))
+      WordPart(DoubleQuoted(_) | DollarDoubleQuoted(_) | BracedParameter(_)),
     ) =>
       for child in @cfg.ast_children_of(cfg, id) {
         control_flow_word_parameters(cfg, child, needle, occurrences)
@@ -79,13 +79,13 @@ fn control_flow_parameter_range(
       (text[i] == '<' || text[i] == '>') &&
       i + 1 < text.length() &&
       text[i + 1] == '(' {
-      let rest = source.view(start_offset=i).to_owned()
-      let prefix = source.view(start_offset=i, end_offset=i + 2).to_owned()
+      let rest = source.exact_view(start=i).to_owned()
+      let prefix = source.exact_view(start=i, end=i + 2).to_owned()
       i += analytics_prefixed_balanced_width(rest, prefix, '(', ')')
       continue
     }
     if text[i] == '`' {
-      i += analytics_backquoted_width(source.view(start_offset=i).to_owned())
+      i += analytics_backquoted_width(source.exact_view(start=i).to_owned())
       continue
     }
     if text[i] != '$' || i + 1 >= text.length() {
@@ -93,7 +93,7 @@ fn control_flow_parameter_range(
       continue
     }
     let start = i
-    let rest = source.view(start_offset=i).to_owned()
+    let rest = source.exact_view(start=i).to_owned()
     if !quoted && text[i + 1] == '"' {
       i += 1
       continue
@@ -117,7 +117,8 @@ fn control_flow_parameter_range(
     } else {
       i += 2
     }
-    if source.view(start_offset=start, end_offset=i).to_owned() == needle {
+    if source.get_view(start~, end=i) is Some(parameter) &&
+      parameter == needle[:] {
       if remaining == 0 {
         return Some((start, i))
       }
@@ -134,7 +135,7 @@ fn control_flow_word_position(
 ) -> @parser.Position {
   let mut line = word.span.start.line
   let mut column = word.span.start.column
-  for ch in word.source.view(end_offset=offset) {
+  for ch in word.source.exact_view(end=offset) {
     if ch == '\n' {
       line += 1
       column = 1

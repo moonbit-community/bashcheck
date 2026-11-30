@@ -3,7 +3,6 @@ import {
   "moonbit-community/bashcheck/driver",
   "moonbit-community/bashcheck/formatter",
   "moonbit-community/bashcheck/semantics",
-  "moonbitlang/async",
   "moonbitlang/core/env",
 }
 

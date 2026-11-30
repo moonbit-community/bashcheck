@@ -1,11 +1,12 @@
 ///|
+#derive(Eq, Debug)
 struct ExpectedParserDiagnostic {
   severity : String
   code : Int32?
   line : Int32
   column : Int32
   message : String
-} derive(Eq, Debug)
+}
 
 ///|
 fn expected_parser_diagnostic(

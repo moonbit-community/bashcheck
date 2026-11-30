@@ -1382,15 +1382,9 @@ fn q_first_assignment_effect_offset(raw : String) -> (Int32, String)? {
 
 ///|
 fn q_assignment_effect_operator_at(raw : String, offset : Int32) -> String? {
+  guard raw.get_view(start=offset) is Some(suffix) else { return None }
   for op in q_assignment_effect_operators() {
-    let length = op[:].length()
-    if offset + length > raw.length() {
-      continue
-    }
-    let fragment = raw
-      .view(start_offset=offset, end_offset=offset + length)
-      .to_owned()
-    if fragment == op && q_operator_is_effectful(raw, offset, op) {
+    if suffix.has_prefix(op) && q_operator_is_effectful(raw, offset, op) {
       return Some(op)
     }
   }
@@ -1409,21 +1403,14 @@ fn q_operator_is_effectful(raw : String, offset : Int32, op : String) -> Bool {
   if op != "=" {
     return true
   }
-  let before = if offset > 0 {
-    Some(raw.view(start_offset=offset - 1, end_offset=offset).to_owned())
-  } else {
-    None
-  }
-  let after = if offset + 1 < raw.length() {
-    Some(raw.view(start_offset=offset + 1, end_offset=offset + 2).to_owned())
-  } else {
-    None
-  }
-  before != Some("!") &&
-  before != Some("<") &&
-  before != Some(">") &&
-  before != Some("=") &&
-  after != Some("=")
+  let text = raw[:]
+  let before = text.get(offset - 1)
+  let after = text.get(offset + 1)
+  before != Some('!') &&
+  before != Some('<') &&
+  before != Some('>') &&
+  before != Some('=') &&
+  after != Some('=')
 }
 
 ///|

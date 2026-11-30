@@ -1,11 +1,12 @@
 ///|
 /// Abstract kinds a tracked shell variable may have during CFG analysis.
+#derive(Eq, Hash, Debug)
 pub enum VariableKind {
   Unset
   String
   Array
   Integer
-} derive(Eq, Hash, Debug)
+}
 
 ///|
 #deprecated
@@ -24,12 +25,13 @@ pub extend VariableKind with Debug::{to_repr}
 
 ///|
 /// A concrete set of shell variable properties observed during analysis.
+#derive(Eq, Hash, Debug)
 pub struct VariablePropertySet {
   exported : Bool
   array_ : Bool
   associative : Bool
   integer : Bool
-} derive(Eq, Hash, Debug)
+}
 
 ///|
 #deprecated
@@ -48,11 +50,12 @@ pub extend VariablePropertySet with Debug::{to_repr}
 
 ///|
 /// Whether a tracked string is empty, clean, or may contain spaces.
+#derive(Eq, Compare, Debug)
 pub enum SpaceStatus {
   Empty
   Clean
   Dirty
-} derive(Eq, Compare, Debug)
+}
 
 ///|
 #deprecated
@@ -71,12 +74,13 @@ pub extend SpaceStatus with Debug::{to_repr}
 
 ///|
 /// Whether a tracked value is known to behave numerically.
+#derive(Eq, Compare, Debug)
 pub enum NumericalStatus {
   Unknown
   Empty
   Maybe
   Definitely
-} derive(Eq, Compare, Debug)
+}
 
 ///|
 #deprecated
@@ -95,12 +99,13 @@ pub extend NumericalStatus with Debug::{to_repr}
 
 ///|
 /// The abstract value tracked for one shell variable.
+#derive(Eq)
 pub struct VariableValue {
   literal_value : String?
   possible_kinds : Set[VariableKind]
   space_status : SpaceStatus
   numerical_status : NumericalStatus
-} derive(Eq)
+}
 
 ///|
 #deprecated
@@ -109,10 +114,11 @@ pub extend VariableValue with Eq::{not_equal, equal}
 
 ///|
 /// The full tracked state for one shell variable.
+#derive(Eq)
 pub struct VariableState {
   variable_value : VariableValue
   variable_properties : Set[VariablePropertySet]
-} derive(Eq)
+}
 
 ///|
 #deprecated
@@ -121,11 +127,12 @@ pub extend VariableState with Eq::{not_equal, equal}
 
 ///|
 /// A snapshot of the abstract program state at one CFG boundary.
+#derive(Eq)
 pub struct ProgramState {
   variables_in_scope : Map[String, VariableState]
   exit_codes : Set[CfgAstId]
   state_is_reachable : Bool
-} derive(Eq)
+}
 
 ///|
 #deprecated
@@ -134,11 +141,12 @@ pub extend ProgramState with Eq::{not_equal, equal}
 
 ///|
 /// Dataflow results derived from a `CFG`.
+#derive(Eq)
 pub struct CfgAnalysis {
   priv cfg : CFG
   priv live_node_states : Array[(ProgramState, ProgramState)?]
   priv node_states : Array[(ProgramState, ProgramState)?]
-} derive(Eq)
+}
 
 ///|
 #deprecated
@@ -146,12 +154,14 @@ pub struct CfgAnalysis {
 pub extend CfgAnalysis with Eq::{not_equal, equal}
 
 ///|
+#derive(Eq, Hash)
 priv enum FunctionTarget {
   Unknown
   Definition(String, CfgNodeId, CfgNodeId)
-} derive(Eq, Hash)
+}
 
 ///|
+#derive(Eq)
 priv struct InternalState {
   global_values : Map[String, VariableState]
   local_values : Map[String, VariableState]
@@ -159,7 +169,7 @@ priv struct InternalState {
   function_targets : Map[String, Set[FunctionTarget]]
   exit_codes : Set[CfgAstId]
   reachable : Bool
-} derive(Eq)
+}
 
 ///|
 priv struct InvocationResult {

@@ -34,7 +34,7 @@ fn assert_gap_status(
   source : String,
   expected : String,
 ) -> Unit {
-  let parser = Parser::new(source.view(), ParseOptions::default(), [])
+  let parser = Parser::new(source[:], ParseOptions::default(), [])
   let actual = {
     parser.skip_command_gaps()
     if !parser.eof() {
@@ -56,7 +56,7 @@ fn assert_brace_status(
   fragment : String,
   expected : String,
 ) -> Unit {
-  let parser = Parser::new(fragment.view(), ParseOptions::default(), [])
+  let parser = Parser::new(fragment[:], ParseOptions::default(), [])
   let actual = try {
     ignore(parser.read_brace_expansion())
     if !parser.eof() {

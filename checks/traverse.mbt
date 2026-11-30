@@ -1,4 +1,5 @@
 ///|
+#derive(Eq)
 priv enum WordPlace {
   CommandName
   CommandArgument
@@ -16,7 +17,7 @@ priv enum WordPlace {
   TimeFlag
   CoProcName
   ArithmeticWord
-} derive(Eq)
+}
 
 ///|
 fn visit_script_commands(
