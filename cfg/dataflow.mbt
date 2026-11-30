@@ -188,7 +188,7 @@ priv struct AnalysisContext {
 ///|
 fn[A : Hash + Eq] singleton_set(value : A) -> Set[A] {
   let result : Set[A] = Set([])
-  result.add(value)
+  result.insert(value)
   result
 }
 
@@ -196,7 +196,7 @@ fn[A : Hash + Eq] singleton_set(value : A) -> Set[A] {
 fn[A : Hash + Eq] union_set(lhs : Set[A], rhs : Set[A]) -> Set[A] {
   let result = lhs.copy()
   for value in rhs {
-    result.add(value)
+    result.insert(value)
   }
   result
 }
@@ -343,7 +343,7 @@ fn add_properties_to_sets(
     for prop in props {
       current = property_set_add(current, prop)
     }
-    result.add(current)
+    result.insert(current)
     return result
   }
   for current0 in property_sets {
@@ -351,7 +351,7 @@ fn add_properties_to_sets(
     for prop in props {
       current = property_set_add(current, prop)
     }
-    result.add(current)
+    result.insert(current)
   }
   result
 }
@@ -363,7 +363,7 @@ fn remove_properties_from_sets(
 ) -> Set[VariablePropertySet] {
   let result : Set[VariablePropertySet] = Set([])
   if property_sets.is_empty() {
-    result.add(empty_property_set())
+    result.insert(empty_property_set())
     return result
   }
   for current0 in property_sets {
@@ -371,7 +371,7 @@ fn remove_properties_from_sets(
     for prop in props {
       current = property_set_remove(current, prop)
     }
-    result.add(current)
+    result.insert(current)
   }
   result
 }
@@ -1335,7 +1335,7 @@ fn transfer_function_target(
       if contains_node_id(stack, entry) {
         state
       } else {
-        ctx.invoked_functions.val.add(entry)
+        ctx.invoked_functions.val.insert(entry)
         let result = run_invocation(
           ctx,
           entry,
@@ -1549,7 +1549,7 @@ fn enqueue_declared_stragglers(
 ) -> Unit {
   declared_function_entries(input).each(fn(entry, target) {
     if !seen.contains(entry) {
-      seen.add(entry)
+      seen.insert(entry)
       queue.push({ input, target, })
     }
   })
@@ -1560,7 +1560,7 @@ fn run_stragglers(ctx : AnalysisContext, state : InternalState) -> Unit {
   let queue : Array[PendingStraggler] = []
   let seen : Set[CfgNodeId] = Set([])
   for entry in ctx.invoked_functions.val {
-    seen.add(entry)
+    seen.insert(entry)
   }
   enqueue_declared_stragglers(queue, seen, state)
   let mut head = 0
