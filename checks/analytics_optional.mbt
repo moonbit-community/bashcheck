@@ -51,7 +51,7 @@ fn word_unquoted_single_variable_name(word : @parser.Word) -> String? {
           index: None,
           operator: None,
           ..
-        }
+        },
       ),
     ] => if is_identifier_name(name) { Some(name) } else { None }
     _ => None

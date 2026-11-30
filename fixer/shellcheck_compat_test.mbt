@@ -87,9 +87,9 @@ fn apply_fix_with_cumulative_shifts(
     if start < 0 || end_ < start || end_ > current.length() {
       return None
     }
-    current = current.view(end_offset=start).to_owned() +
+    current = current.exact_view(end=start).to_owned() +
       replacement.text +
-      current.view(start_offset=end_).to_owned()
+      current.exact_view(start=end_).to_owned()
     shift += replacement.text.length() -
       (replacement.end.offset - replacement.start.offset)
   }
@@ -128,9 +128,9 @@ fn do_replace(
 ) -> String {
   let start_offset = if start_column <= 0 { 0 } else { start_column - 1 }
   let end_offset = if end_column <= 0 { 0 } else { end_column - 1 }
-  original.view(end_offset=start_offset).to_owned() +
+  original.exact_view(end=start_offset).to_owned() +
   replacement +
-  original.view(start_offset=end_offset).to_owned()
+  original.exact_view(start=end_offset).to_owned()
 }
 
 ///|

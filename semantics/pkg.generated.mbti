@@ -120,14 +120,17 @@ pub fn walk_word_part(@parser.WordPart, (@parser.WordPart) -> Unit) -> Unit
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
 pub struct IndexedScript {
   // private fields
-} derive(Eq, @debug.Debug)
+}
 
+#derive(Compare, Eq, Hash, @debug.Debug)
 pub struct NodeId {
   // private fields
-} derive(Compare, Eq, Hash, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug)
 pub enum NodeRef {
   Script(@parser.Script)
   Annotation(@parser.Annotation)
@@ -165,15 +168,16 @@ pub enum NodeRef {
   Word(@parser.Word)
   WordPart(@parser.WordPart)
   ParameterExpansion(@parser.ParameterExpansion)
-} derive(Eq, @debug.Debug)
+}
 
+#derive(Eq, Show, @debug.Debug)
 pub(all) enum ShellDialect {
   Sh
   Bash
   Dash
   Ksh
   BusyboxSh
-} derive(Eq, Show, @debug.Debug)
+}
 
 // Type aliases
 

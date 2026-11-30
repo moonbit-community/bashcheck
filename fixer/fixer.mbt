@@ -1,9 +1,10 @@
 ///|
 /// Determines how zero-width replacements attach to their target range.
+#derive(Eq, Debug)
 pub enum InsertionPoint {
   InsertBefore
   InsertAfter
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -35,6 +36,7 @@ pub fn InsertionPoint::after() -> InsertionPoint {
 
 ///|
 /// A textual replacement that can be applied to a single file.
+#derive(Eq, Debug)
 pub struct Replacement {
   filename : String
   start : @parser.Position
@@ -42,7 +44,7 @@ pub struct Replacement {
   text : String
   precedence : Int32
   insertion_point : InsertionPoint
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -69,9 +71,10 @@ pub fn Replacement::new(
 
 ///|
 /// A collection of non-overlapping replacements that can be applied together.
+#derive(Eq, Debug)
 pub struct Fix {
   replacements : Array[Replacement]
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -138,8 +141,8 @@ pub fn merge_fixes(fixes : Array[Fix]) -> Fix? {
 ///|
 /// Applies a fix to source text.
 ///
-/// Returns `None` if replacements overlap, point outside the source, or target
-/// multiple files.
+/// Returns `None` if replacements overlap, have invalid UTF-16 boundaries, or
+/// target multiple files.
 pub fn apply_fix(fix : Fix, source : String) -> String? {
   let merged = if merge_fixes([fix]) is Some(merged) {
     merged
@@ -169,13 +172,17 @@ pub fn apply_fix(fix : Fix, source : String) -> String? {
     let end_ = replacement.end.offset
     // Copy unchanged text between the previous replacement and this one, then
     // write the new text for the replacement itself.
-    builder.write_string(
-      source.view(start_offset=current_offset, end_offset=start).to_owned(),
-    )
+    guard source.get_view(start=current_offset, end=start) is Some(unchanged) else {
+      return None
+    }
+    builder.write_view(unchanged)
     builder.write_string(replacement.text)
     current_offset = end_
   }
-  builder.write_string(source.view(start_offset=current_offset).to_owned())
+  guard source.get_view(start=current_offset) is Some(unchanged) else {
+    return None
+  }
+  builder.write_view(unchanged)
   Some(builder.to_string())
 }
 

@@ -4,7 +4,7 @@ fn assert_command_status(
   source : String,
   expected : String,
 ) -> Unit {
-  let parser = Parser::new(source.view(), ParseOptions::default(), [])
+  let parser = Parser::new(source[:], ParseOptions::default(), [])
   let actual = try {
     parser.skip_command_gaps()
     ignore(parser.parse_command())
@@ -30,7 +30,7 @@ fn assert_bats_test_status(
   source : String,
   expected : String,
 ) -> Unit {
-  let parser = Parser::new(source.view(), ParseOptions::default(), [])
+  let parser = Parser::new(source[:], ParseOptions::default(), [])
   let actual = try {
     parser.skip_command_gaps()
     if parser.try_parse_bats_test() is Some(_) {
@@ -59,7 +59,7 @@ fn assert_brace_group_direct_status(
   source : String,
   expected : String,
 ) -> Unit {
-  let parser = Parser::new(source.view(), ParseOptions::default(), [])
+  let parser = Parser::new(source[:], ParseOptions::default(), [])
   let actual = try {
     ignore(parser.parse_brace_group())
     parser.skip_command_gaps()

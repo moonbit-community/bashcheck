@@ -259,7 +259,7 @@ fn m_array_assignment_equals_kind(
     match word.parts[part_index] {
       Literal(text) =>
         if m_find_char(text, '=') is Some(index) {
-          let before = text.view(end_offset=index).to_owned()
+          let before = text.exact_view(end=index).to_owned()
           if part_index == 0 && m_is_identifier_name(before) {
             return PlainIdentifierEquals
           }
@@ -922,7 +922,7 @@ fn matchable_superset(x : Array[PseudoGlob], y : Array[PseudoGlob]) -> Bool {
 
 ///|
 fn decode_dollar_single_quoted_local(text : String) -> String {
-  let view = text.view()
+  let view = text[:]
   let buf = StringBuilder()
   let mut i = 0
   while i < view.length() {

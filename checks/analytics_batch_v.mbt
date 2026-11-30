@@ -19,10 +19,11 @@ fn run_analytics_batch_v_checks(
 }
 
 ///|
+#derive(Eq)
 priv enum BatchVEffectKind {
   Read
   Write
-} derive(Eq)
+}
 
 ///|
 priv struct BatchVEffect {

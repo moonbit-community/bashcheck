@@ -192,10 +192,10 @@ fn analytics_parameter_pattern_part_fragment(
     BracedParameter(expansion) => Some("${\{expansion.raw}}")
     CommandSubstitution(_) =>
       if analytics_string_offset(raw, "$(") is Some(offset) {
-        let fragment = raw.view(start_offset=offset).to_owned()
+        let fragment = raw.exact_view(start=offset).to_owned()
         Some(
           fragment
-          .view(end_offset=analytics_command_substitution_width(fragment))
+          .exact_view(end=analytics_command_substitution_width(fragment))
           .to_owned(),
         )
       } else {
@@ -203,10 +203,10 @@ fn analytics_parameter_pattern_part_fragment(
       }
     BackQuoted(_) =>
       if analytics_string_offset(raw, "`") is Some(offset) {
-        let fragment = raw.view(start_offset=offset).to_owned()
+        let fragment = raw.exact_view(start=offset).to_owned()
         Some(
           fragment
-          .view(end_offset=analytics_backquoted_width(fragment))
+          .exact_view(end=analytics_backquoted_width(fragment))
           .to_owned(),
         )
       } else {

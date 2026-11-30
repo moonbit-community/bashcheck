@@ -1,13 +1,14 @@
 ///|
 /// Severity levels used by the public checker API after parse and lint
 /// diagnostics have been normalized into a single model.
+#derive(Eq, Show, Debug)
 #warnings("-deprecated_syntax")
 pub enum DiagnosticSeverity {
   Error
   Warning
   Info
   Style
-} derive(Eq, Show, Debug)
+}
 
 ///|
 #deprecated
@@ -29,6 +30,7 @@ pub extend DiagnosticSeverity with Debug::{to_repr}
 ///
 /// `CheckSpec` controls filename context, shell selection, diagnostic filters,
 /// config loading, and whether optional or extended analyses are enabled.
+#derive(Eq, Debug)
 pub(all) struct CheckSpec {
   filename : String?
   check_sourced : Bool
@@ -48,7 +50,7 @@ pub(all) struct CheckSpec {
   allowed_files : Array[String]?
   config_path_override : String?
   config_files : Array[(String, String)]
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -211,6 +213,7 @@ pub fn CheckSpec::with_config_path_override(
 /// A diagnostic anchored to a filename and source span.
 ///
 /// This is the main reporting payload consumed by formatters and CLI callers.
+#derive(Eq, Debug)
 pub struct PositionedDiagnostic {
   filename : String
   span : @parser.Span
@@ -218,7 +221,7 @@ pub struct PositionedDiagnostic {
   code : Int32?
   message : String
   fix : @fixer.Fix?
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -232,12 +235,13 @@ pub extend PositionedDiagnostic with Debug::{to_repr}
 
 ///|
 /// The result of checking a single source file or input stream.
+#derive(Eq, Debug)
 pub(all) struct CheckResult {
   filename : String
   source : String
   sources : Array[@parser.SourceFile]
   diagnostics : Array[PositionedDiagnostic]
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated

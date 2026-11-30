@@ -258,8 +258,8 @@ fn split_flag_value(arg : String) -> (String, String?) {
   while i < view.length() {
     if view[i] == '=' {
       return (
-        arg.view(end_offset=i).to_owned(),
-        Some(arg.view(start_offset=i + 1).to_owned()),
+        arg.exact_view(end=i).to_owned(),
+        Some(arg.exact_view(start=i + 1).to_owned()),
       )
     }
     i += 1
@@ -355,7 +355,7 @@ fn parse_code_list(text : String) -> Result[Array[Int32], CliError] {
 fn parse_code(text : String) -> Int32? {
   let trimmed = text.trim().to_owned()
   let digits = if trimmed.has_prefix("SC") {
-    trimmed.view(start_offset=2).to_owned()
+    trimmed.exact_view(start=2).to_owned()
   } else {
     trimmed
   }

@@ -160,7 +160,7 @@ fn trim_leading_dashes_u(text : String) -> String {
   while i < view.length() && view[i] == '-' {
     i += 1
   }
-  text.view(start_offset=i).to_owned()
+  text.exact_view(start=i).to_owned()
 }
 
 ///|

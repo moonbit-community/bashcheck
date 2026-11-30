@@ -5,6 +5,7 @@ priv struct Range {
 }
 
 ///|
+#derive(Eq, Debug)
 priv enum AstTag {
   Script
   Annotation
@@ -42,9 +43,10 @@ priv enum AstTag {
   Word
   WordPart
   ParameterExpansion
-} derive(Eq, Debug)
+}
 
 ///|
+#derive(Eq, Debug)
 priv struct AstEntry {
   id : CfgAstId
   kind : AstTag
@@ -53,10 +55,11 @@ priv struct AstEntry {
   enclosing_span : @parser.Span
   parent : CfgAstId?
   children : Array[CfgAstId]
-} derive(Eq, Debug)
+}
 
 ///|
 /// A lowered control-flow graph together with AST-to-node mappings.
+#derive(Eq, Debug)
 pub struct CFG {
   priv root : CfgAstId
   priv ast_entries : Array[AstEntry]
@@ -66,7 +69,7 @@ pub struct CFG {
   priv graph_edges : Array[CfgEdge]
   priv post_dominators : Array[Array[CfgNodeId]]
   priv main_exit : CfgNodeId
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -1748,7 +1751,7 @@ fn condition_target_base_name(text : String) -> String {
   while end < view.length() && is_name_continue(view[end]) {
     end += 1
   }
-  text.view(end_offset=end).to_owned()
+  text.exact_view(end~).to_owned()
 }
 
 ///|
@@ -2815,7 +2818,7 @@ fn unset_mode(flags : Array[String]) -> String {
     let view = flag[:]
     let mut i = 1
     while i < view.length() {
-      match flag.view(start_offset=i, end_offset=i + 1).to_owned() {
+      match flag.exact_view(start=i, end=i + 1).to_owned() {
         "n" => saw_n = true
         "v" => saw_v = true
         "f" => saw_f = true
@@ -3042,7 +3045,7 @@ fn parse_plus_minus_flag_token(text : String) -> (Bool, Array[String])? {
     if !((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z')) {
       return None
     }
-    flags.push(text.view(start_offset=i, end_offset=i + 1).to_owned())
+    flags.push(text.exact_view(start=i, end=i + 1).to_owned())
     i += 1
   }
   Some((enabled, flags))
@@ -3136,17 +3139,17 @@ fn split_declare_assignment(text : String) -> (String, Bool, String)? {
       if i == 0 {
         return None
       }
-      let raw_name = text.view(end_offset=i).to_owned()
+      let raw_name = text.exact_view(end=i).to_owned()
       let append = raw_name.has_suffix("+")
       let name = if append {
-        raw_name.view(end_offset=raw_name.length() - 1).to_owned()
+        raw_name.exact_view(end=raw_name.length() - 1).to_owned()
       } else {
         raw_name
       }
       if !is_variable_name(name) {
         return None
       }
-      return Some((name, append, text.view(start_offset=i + 1).to_owned()))
+      return Some((name, append, text.exact_view(start=i + 1).to_owned()))
     }
     i += 1
   }
@@ -3275,7 +3278,7 @@ fn parse_short_literal_args(
       return None
     }
     if text.has_prefix("-") && text != "-" {
-      let option_text = text.view(start_offset=1).to_owned()
+      let option_text = text.exact_view(start=1).to_owned()
       let option_view = option_text[:]
       if option_view.length() == 0 {
         operands.push(text)
@@ -3284,18 +3287,18 @@ fn parse_short_literal_args(
       }
       let mut j = 0
       while j < option_view.length() {
-        let name = option_text.view(start_offset=j, end_offset=j + 1).to_owned()
         let needs_value = if short_flag_requires_value(spec, option_view[j])
           is Some(needs_value) {
           needs_value
         } else {
           return None
         }
+        let name = option_text.exact_view(start=j, end=j + 1).to_owned()
         if needs_value {
           if j + 1 < option_view.length() {
             flags.push({
               name,
-              value: option_text.view(start_offset=j + 1).to_owned(),
+              value: option_text.exact_view(start=j + 1).to_owned(),
             })
           } else {
             guard i + 1 < args.length() else { return None }
@@ -3381,7 +3384,7 @@ fn find_literal_gnu_option_value(
       return None
     }
     if text.has_prefix("-") && text != "-" {
-      let option_text = text.view(start_offset=1).to_owned()
+      let option_text = text.exact_view(start=1).to_owned()
       let option_view = option_text[:]
       if option_view.length() == 0 {
         i += 1
@@ -3389,16 +3392,16 @@ fn find_literal_gnu_option_value(
       }
       let mut j = 0
       while j < option_view.length() {
-        let name = option_text.view(start_offset=j, end_offset=j + 1).to_owned()
         let needs_value = if short_flag_requires_value(spec, option_view[j])
           is Some(needs_value) {
           needs_value
         } else {
           return None
         }
+        let name = option_text.exact_view(start=j, end=j + 1).to_owned()
         if needs_value {
           let value = if j + 1 < option_view.length() {
-            Some(option_text.view(start_offset=j + 1).to_owned())
+            Some(option_text.exact_view(start=j + 1).to_owned())
           } else if i + 1 < args.length() {
             @semantics.literal_text(args[i + 1])
           } else {

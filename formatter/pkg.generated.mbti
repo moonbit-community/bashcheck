@@ -14,14 +14,16 @@ pub fn render_results(Array[@checker.CheckResult], OutputFormat, options? : Form
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
 pub struct FormatOptions {
   wiki_link_count : Int32
   enable_color : Bool
-} derive(Eq, @debug.Debug)
+}
 pub fn FormatOptions::default() -> Self
 pub fn FormatOptions::with_enable_color(Self, Bool) -> Self
 pub fn FormatOptions::with_wiki_link_count(Self, Int32) -> Self
 
+#derive(Eq, @debug.Debug)
 pub enum OutputFormat {
   Tty
   Json
@@ -30,10 +32,11 @@ pub enum OutputFormat {
   CheckStyle
   Quiet
   Diff
-} derive(Eq, @debug.Debug)
+}
 pub fn OutputFormat::default() -> Self
 
-type WikiEntry derive(Eq, @debug.Debug)
+#derive(Eq, @debug.Debug)
+type WikiEntry
 
 // Type aliases
 

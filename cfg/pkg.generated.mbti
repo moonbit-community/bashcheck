@@ -54,31 +54,37 @@ pub fn variable_may_be_unset(ProgramState, String) -> Bool
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
 pub struct CFG {
   // private fields
-} derive(Eq, @debug.Debug)
+}
 
+#derive(Eq)
 pub struct CfgAnalysis {
   // private fields
-} derive(Eq)
+}
 
+#derive(Compare, Eq, Hash, @debug.Debug)
 pub struct CfgAstId {
   // private fields
-} derive(Compare, Eq, Hash, @debug.Debug)
+}
 pub fn CfgAstId::to_int(Self) -> Int32
 
+#derive(Eq, @debug.Debug)
 pub struct CfgEdge {
   from : CfgNodeId
   to : CfgNodeId
   kind : CfgEdgeKind
-} derive(Eq, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug)
 pub enum CfgEdgeKind {
   Flow
   FalseFlow
   Exit
-} derive(Eq, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug)
 pub enum CfgEffect {
   SetProps(CfgScope?, String, Array[CfgVariableProp])
   UnsetProps(CfgScope?, String, Array[CfgVariableProp])
@@ -94,18 +100,21 @@ pub enum CfgEffect {
   UndefineNameref(String)
   HintArray(String)
   HintDefined(String)
-} derive(Eq, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug)
 pub struct CfgNode {
   id : CfgNodeId
   kind : CfgNodeKind
-} derive(Eq, @debug.Debug)
+}
 
+#derive(Compare, Eq, Hash, @debug.Debug)
 pub struct CfgNodeId {
   // private fields
-} derive(Compare, Eq, Hash, @debug.Debug)
+}
 pub fn CfgNodeId::to_int(Self) -> Int32
 
+#derive(Eq, @debug.Debug)
 pub enum CfgNodeKind {
   Structural
   EntryPoint(String)
@@ -119,91 +128,104 @@ pub enum CfgNodeKind {
   UnresolvedExit
   Unreachable
   SetBackgroundPid(CfgAstId)
-} derive(Eq, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug)
 pub struct CfgParameters {
   lastpipe : Bool
   pipefail : Bool
-} derive(Eq, @debug.Debug)
+}
 pub fn CfgParameters::new(Bool, Bool) -> Self
 
+#derive(Eq, @debug.Debug)
 pub enum CfgScope {
   Global
   Local
   Prefix
-} derive(Eq, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug)
 pub enum CfgStringPart {
   Literal(String)
   Variable(String)
   Integer
   Unknown
-} derive(Eq, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug)
 pub struct CfgTaggedEffect {
   ast_id : CfgAstId
   effect : CfgEffect
-} derive(Eq, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug)
 pub(all) enum CfgValue {
   Uninitialized
   Array
   String
   Integer
   Computed(CfgAstId, Array[CfgStringPart])
-} derive(Eq, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug)
 pub enum CfgVariableProp {
   Export
   Array
   Associative
   Integer
-} derive(Eq, @debug.Debug)
+}
 
+#derive(Compare, Eq, @debug.Debug)
 pub enum NumericalStatus {
   Unknown
   Empty
   Maybe
   Definitely
-} derive(Compare, Eq, @debug.Debug)
+}
 
+#derive(Eq)
 pub struct ProgramState {
   variables_in_scope : Map[String, VariableState]
   exit_codes : @set.Set[CfgAstId]
   state_is_reachable : Bool
-} derive(Eq)
+}
 
+#derive(Compare, Eq, @debug.Debug)
 pub enum SpaceStatus {
   Empty
   Clean
   Dirty
-} derive(Compare, Eq, @debug.Debug)
+}
 
+#derive(Eq, Hash, @debug.Debug)
 pub enum VariableKind {
   Unset
   String
   Array
   Integer
-} derive(Eq, Hash, @debug.Debug)
+}
 
+#derive(Eq, Hash, @debug.Debug)
 pub struct VariablePropertySet {
   exported : Bool
   array_ : Bool
   associative : Bool
   integer : Bool
-} derive(Eq, Hash, @debug.Debug)
+}
 
+#derive(Eq)
 pub struct VariableState {
   variable_value : VariableValue
   variable_properties : @set.Set[VariablePropertySet]
-} derive(Eq)
+}
 
+#derive(Eq)
 pub struct VariableValue {
   literal_value : String?
   possible_kinds : @set.Set[VariableKind]
   space_status : SpaceStatus
   numerical_status : NumericalStatus
-} derive(Eq)
+}
 
 // Type aliases
 

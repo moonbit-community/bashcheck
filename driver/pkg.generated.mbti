@@ -18,17 +18,19 @@ pub async fn run_cli(CliAction, Array[String], @checker.CheckSpec, @formatter.Ou
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
 pub(all) enum CliAction {
   Run
   ShowHelp
   ShowVersion
   ListOptional
-} derive(Eq, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug)
 pub struct CliOutcome {
   output : String
   exit_code : Int32
-} derive(Eq, @debug.Debug)
+}
 pub fn CliOutcome::new(String, Int32) -> Self
 
 // Type aliases

@@ -14,11 +14,12 @@ fn run_analytics_batch_t_checks(
 }
 
 ///|
+#derive(Eq)
 priv enum BatchTWordUsage {
   Other
   InputRedirect
   OutputRedirect
-} derive(Eq)
+}
 
 ///|
 priv struct BatchTWordOccurrence {
@@ -936,7 +937,7 @@ fn batch_t_part_location(
   } else if offset >= raw.length() {
     ""
   } else {
-    raw.view(start_offset=offset).to_owned()
+    raw.exact_view(start=offset).to_owned()
   }
   let fragment = analytics_bad_parameter_part_fragment(part, remaining)
   let relative_offset = if analytics_string_offset(remaining, fragment)
@@ -966,9 +967,7 @@ fn batch_t_trim_outer_fragment(
   if fragment.length() <= prefix_width + 1 {
     return ""
   }
-  fragment
-  .view(start_offset=prefix_width, end_offset=fragment.length() - 1)
-  .to_owned()
+  fragment.exact_view(start=prefix_width, end=fragment.length() - 1).to_owned()
 }
 
 ///|
@@ -1383,10 +1382,10 @@ fn batch_t_substitution_fragment(
   match part {
     CommandSubstitution(_) =>
       if batch_t_string_offset(raw, "$(") is Some(offset) {
-        let fragment = raw.view(start_offset=offset).to_owned()
+        let fragment = raw.exact_view(start=offset).to_owned()
         Some(
           fragment
-          .view(end_offset=analytics_command_substitution_width(fragment))
+          .exact_view(end=analytics_command_substitution_width(fragment))
           .to_owned(),
         )
       } else {
@@ -1394,10 +1393,10 @@ fn batch_t_substitution_fragment(
       }
     BackQuoted(_) =>
       if batch_t_string_offset(raw, "`") is Some(offset) {
-        let fragment = raw.view(start_offset=offset).to_owned()
+        let fragment = raw.exact_view(start=offset).to_owned()
         Some(
           fragment
-          .view(end_offset=analytics_backquoted_width(fragment))
+          .exact_view(end=analytics_backquoted_width(fragment))
           .to_owned(),
         )
       } else {

@@ -1,8 +1,9 @@
 ///|
 /// Identifier for a node in an `IndexedScript`.
+#derive(Eq, Compare, Hash, Debug)
 pub struct NodeId {
   priv value : Int32
-} derive(Eq, Compare, Hash, Debug)
+}
 
 ///|
 #deprecated
@@ -26,6 +27,7 @@ pub extend NodeId with Debug::{to_repr}
 
 ///|
 /// A tagged reference to one concrete parser node.
+#derive(Eq, Debug)
 pub enum NodeRef {
   Script(@parser.Script)
   Annotation(@parser.Annotation)
@@ -63,7 +65,7 @@ pub enum NodeRef {
   Word(@parser.Word)
   WordPart(@parser.WordPart)
   ParameterExpansion(@parser.ParameterExpansion)
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -76,6 +78,7 @@ pub extend NodeRef with Eq::{not_equal, equal}
 pub extend NodeRef with Debug::{to_repr}
 
 ///|
+#derive(Eq, Debug)
 priv struct IndexedNode {
   id : NodeId
   span : @parser.Span?
@@ -83,15 +86,16 @@ priv struct IndexedNode {
   parent : NodeId?
   children : Array[NodeId]
   node : NodeRef
-} derive(Eq, Debug)
+}
 
 ///|
 /// A parser script augmented with parent/child links and stable node ids.
+#derive(Eq, Debug)
 pub struct IndexedScript {
   priv script : @parser.Script
   priv root : NodeId
   priv nodes : Array[IndexedNode]
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated

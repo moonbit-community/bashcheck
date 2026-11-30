@@ -1,13 +1,14 @@
 ///|
 /// Severity levels emitted by low-level lint checks before the checker layer
 /// remaps them into its public reporting model.
+#derive(Eq, Show, Debug)
 #warnings("-deprecated_syntax")
 pub enum CheckSeverity {
   Error
   Warning
   Info
   Style
-} derive(Eq, Show, Debug)
+}
 
 ///|
 #deprecated
@@ -26,13 +27,14 @@ pub extend CheckSeverity with Debug::{to_repr}
 
 ///|
 /// A single lint diagnostic produced by the `checks` package.
+#derive(Eq, Debug)
 pub struct CheckDiagnostic {
   span : @parser.Span
   severity : CheckSeverity
   code : Int32
   message : String
   fix : @fixer.Fix?
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated
@@ -46,12 +48,13 @@ pub extend CheckDiagnostic with Debug::{to_repr}
 
 ///|
 /// Human-readable documentation for an optional check toggle.
+#derive(Eq, Debug)
 pub struct OptionalCheckInfo {
   name : String
   desc : String
   example : String
   fix : String
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated

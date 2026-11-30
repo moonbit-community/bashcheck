@@ -7,11 +7,12 @@ const WIKI_LINK_PREFIX = "https://www.shellcheck.net/wiki/"
 ///
 /// Entries are deduplicated by code and later sorted so the footer stays short
 /// and deterministic even when many diagnostics share the same code.
+#derive(Eq, Debug)
 struct WikiEntry {
   severity : @checker.DiagnosticSeverity
   code : Int32
   message : String
-} derive(Eq, Debug)
+}
 
 ///|
 #deprecated

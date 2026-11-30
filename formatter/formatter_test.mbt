@@ -15,7 +15,7 @@ fn count_substring(text : String, pattern : String) -> Int32 {
   let mut count = 0
   let mut start = 0
   while start + pattern.length() <= text.length() {
-    if text.view(start_offset=start).to_owned().has_prefix(pattern) {
+    if text.get_view(start~) is Some(suffix) && suffix.has_prefix(pattern) {
       count += 1
       start += pattern.length()
     } else {
@@ -32,7 +32,7 @@ fn substring_index(text : String, pattern : String) -> Int32? {
   }
   let mut start = 0
   while start + pattern.length() <= text.length() {
-    if text.view(start_offset=start).to_owned().has_prefix(pattern) {
+    if text.get_view(start~) is Some(suffix) && suffix.has_prefix(pattern) {
       return Some(start)
     }
     start += 1
