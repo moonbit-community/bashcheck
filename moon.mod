@@ -2,10 +2,6 @@ name = "moonbit-community/bashcheck"
 
 version = "0.0.2"
 
-import {
-  "moonbitlang/quickcheck@0.15.0",
-}
-
 readme = "README.md"
 
 repository = "https://github.com/moonbit-community/bashcheck"

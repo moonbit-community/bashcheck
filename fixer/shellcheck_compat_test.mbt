@@ -324,15 +324,26 @@ test "shellcheck fixer fixed replacement props" {
 }
 
 ///|
+#derive(Debug)
+priv struct OverlapOffset(Int32)
+
+///|
+impl @quickcheck.Arbitrary for OverlapOffset with fn arbitrary(size, state) {
+  OverlapOffset(@quickcheck.int_range(0, 12, inclusive=false).run(size, state))
+}
+
+///|
+impl @quickcheck.Shrink for OverlapOffset with fn shrink(offset) {
+  @quickcheck.Shrink::shrink(offset.0).map(value => OverlapOffset(value))
+}
+
+///|
 test "shellcheck fixer quickcheck overlap commutes" {
-  let offset = @gen.int_range(inclusive=false, 0, 12)
-  let pair = offset.zip(offset)
-  let sample = pair.zip_with(pair, fn(lhs, rhs) { (lhs.0, lhs.1, rhs.0, rhs.1) })
-  @qc.quick_check(
-    @qc.forall(sample, fn(sample : (Int32, Int32, Int32, Int32)) {
+  @quickcheck.check(
+    fn(sample : (OverlapOffset, OverlapOffset, OverlapOffset, OverlapOffset)) {
       let (a, b, c, d) = sample
-      let lhs = ordered_pair(a, b)
-      let rhs = ordered_pair(c, d)
+      let lhs = ordered_pair(a.0, b.0)
+      let rhs = ordered_pair(c.0, d.0)
       let left = compat_replacement(
         lhs.0,
         lhs.1,
@@ -348,8 +359,8 @@ test "shellcheck fixer quickcheck overlap commutes" {
         @fixer.InsertionPoint::after(),
       )
       @fixer.detect_overlap(left, right) == @fixer.detect_overlap(right, left)
-    }),
-    max_success=200,
+    },
+    count=200,
   )
 }
 
@@ -358,13 +369,13 @@ test "shellcheck fixer quickcheck overlap commutes" {
 /// prefix-sum helper, so check the equivalent cumulative-shift behavior
 /// against a straightforward offset-adjusting implementation.
 test "shellcheck fixer adapted pstree sums correctly" {
-  @qc.quick_check_fn(
+  @quickcheck.check(
     fn(offsets : Array[Int32]) {
       let source = "0123456789"
       let fix = pstree_compat_fix(offsets, source)
       @fixer.apply_fix(fix, source) ==
       apply_fix_with_cumulative_shifts(fix, source)
     },
-    max_success=200,
+    count=200,
   )
 }
