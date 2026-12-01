@@ -166,6 +166,12 @@ fixtures/rc/script.sh:1:13: note: Use $(...) notation instead of legacy backtick
 @STDERR (empty)
 [1]
 
+$ moonx moonbit-community/bashcheck --rcfile fixtures/rc -sbash -i2006 -fgcc fixtures/rc/script.sh
+@STDOUT
+fixtures/rc/script.sh:1:13: note: Use $(...) notation instead of legacy backticks `...`. [SC2006]
+@STDERR (empty)
+[1]
+
 $ moonx moonbit-community/bashcheck --rcfile fixtures/custom.rc -i2292 -fgcc fixtures/optional.sh
 @STDOUT
 fixtures/optional.sh:4:1: note: Prefer [[ ]] over [ ] for tests in Bash/Ksh/Busybox. [SC2292]

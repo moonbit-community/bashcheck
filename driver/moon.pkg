@@ -3,12 +3,14 @@ import {
   "moonbit-community/bashcheck/parser",
   "moonbit-community/bashcheck/formatter",
   "moonbitlang/core/argparse",
-  "moonbitlang/async/fs",
-  "moonbitlang/async/os_error",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/io",
+  "moonbitlang/core/async/os_error",
+  "moonbitlang/core/encoding/utf8",
 }
 
 import {
-  "moonbitlang/async",
+  "moonbitlang/core/async",
 } for "test"
 
 supported_targets = "wasm+native"

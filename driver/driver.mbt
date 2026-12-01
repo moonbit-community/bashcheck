@@ -176,7 +176,7 @@ async fn check_cli_file(
   let source = if lookup_config_file(spec.source_files, canonical) is Some(text) {
     text
   } else {
-    let text = @fs.read_file(actual_path).text()
+    let text = read_file_to_string(actual_path)
     spec.source_files.push((canonical, text))
     text
   }
@@ -196,7 +196,7 @@ async fn check_cli_file(
       if allowed &&
         lookup_config_file(loaded_spec.source_files, identity) is None &&
         lookup_config_file(loaded_spec.failed_sources, identity) is None {
-        let text = @fs.read_file(request.path).text() catch {
+        let text = read_file_to_string(request.path) catch {
           err => {
             loaded_spec.failed_sources.push((identity, err.to_string()))
             continue
@@ -275,13 +275,23 @@ async fn preload_first_config_file(
 }
 
 ///|
+async fn read_file_to_string(path : String) -> String {
+  // Preserve the UTF-8 decoding error and expose OS errors from the reader.
+  let bytes = @fs.read_binary(path) catch {
+    @io.ReaderError::TransportError(err, ..) => raise err
+    err => raise err
+  }
+  @utf8.decode(bytes)
+}
+
+///|
 /// Best-effort file read used during rc discovery.
 ///
 /// Missing or unreadable config files are not fatal; they simply mean "keep
 /// searching" or "act as if no rc file exists".
 async fn try_read_file_to_string(path : String) -> String? {
-  Some(@fs.read_file(path).text()) catch {
-    @os_error.OSError(_) => None
+  Some(read_file_to_string(path)) catch {
+    @os_error.OsError(_, ..) => None
     err => raise err
   }
 }
