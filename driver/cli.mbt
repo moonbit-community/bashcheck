@@ -56,6 +56,7 @@ pub fn cli_command() -> @argparse.Command {
     "bashcheck",
     // Meta actions remain ordinary flags so parsing stays pure and the driver
     // controls output, exit codes, and first-action precedence.
+    version=@version.BASHCHECK_VERSION,
     disable_help_flag=true,
     disable_version_flag=true,
     flags=[

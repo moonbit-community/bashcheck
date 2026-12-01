@@ -2,6 +2,7 @@ import {
   "moonbit-community/bashcheck/checker",
   "moonbit-community/bashcheck/parser",
   "moonbit-community/bashcheck/formatter",
+  "moonbit-community/bashcheck/version",
   "moonbitlang/core/argparse",
   "moonbitlang/core/async/fs",
   "moonbitlang/core/async/io",

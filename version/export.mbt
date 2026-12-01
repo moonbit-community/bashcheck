@@ -1,0 +1,2 @@
+///|
+pub const BASHCHECK_VERSION : String = MODULE_VERSION
