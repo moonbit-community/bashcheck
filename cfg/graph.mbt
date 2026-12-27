@@ -60,15 +60,15 @@ priv struct AstEntry {
 ///|
 /// A lowered control-flow graph together with AST-to-node mappings.
 #derive(Eq, Debug)
-pub struct CFG {
-  priv root : CfgAstId
-  priv ast_entries : Array[AstEntry]
-  priv ast_ranges : Array[(CfgNodeId, CfgNodeId)?]
-  priv ast_nodes : Array[Array[CfgNodeId]]
-  priv nodes : Array[CfgNode]
-  priv graph_edges : Array[CfgEdge]
-  priv post_dominators : Array[Array[CfgNodeId]]
-  priv main_exit : CfgNodeId
+struct CFG {
+  root : CfgAstId
+  ast_entries : Array[AstEntry]
+  ast_ranges : Array[(CfgNodeId, CfgNodeId)?]
+  ast_nodes : Array[Array[CfgNodeId]]
+  nodes : Array[CfgNode]
+  graph_edges : Array[CfgEdge]
+  post_dominators : Array[Array[CfgNodeId]]
+  main_exit : CfgNodeId
 }
 
 ///|

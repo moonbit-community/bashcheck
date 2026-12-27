@@ -1,8 +1,8 @@
 ///|
 /// Identifier for a node in an `IndexedScript`.
 #derive(Eq, Compare, Hash, Debug)
-pub struct NodeId {
-  priv value : Int32
+struct NodeId {
+  value : Int32
 }
 
 ///|
@@ -13,7 +13,7 @@ pub extend NodeId with Eq::{not_equal, equal}
 ///|
 #deprecated
 #doc(hidden)
-pub extend NodeId with Compare::{op_lt, op_le, op_ge, compare, op_gt}
+pub extend NodeId with Compare::{lt, le, ge, compare, gt}
 
 ///|
 #deprecated
@@ -91,10 +91,10 @@ priv struct IndexedNode {
 ///|
 /// A parser script augmented with parent/child links and stable node ids.
 #derive(Eq, Debug)
-pub struct IndexedScript {
-  priv script : @parser.Script
-  priv root : NodeId
-  priv nodes : Array[IndexedNode]
+struct IndexedScript {
+  script : @parser.Script
+  root : NodeId
+  nodes : Array[IndexedNode]
 }
 
 ///|
