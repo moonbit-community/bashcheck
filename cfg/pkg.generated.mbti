@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "moonbit-community/bashcheck/cfg"
 
 import {
@@ -55,19 +55,13 @@ pub fn variable_may_be_unset(ProgramState, String) -> Bool
 
 // Types and methods
 #derive(Eq, @debug.Debug)
-pub struct CFG {
-  // private fields
-}
+type CFG
 
 #derive(Eq)
-pub struct CfgAnalysis {
-  // private fields
-}
+type CfgAnalysis
 
 #derive(Compare, Eq, Hash, @debug.Debug)
-pub struct CfgAstId {
-  // private fields
-}
+type CfgAstId
 pub fn CfgAstId::to_int(Self) -> Int32
 
 #derive(Eq, @debug.Debug)
@@ -109,9 +103,7 @@ pub struct CfgNode {
 }
 
 #derive(Compare, Eq, Hash, @debug.Debug)
-pub struct CfgNodeId {
-  // private fields
-}
+type CfgNodeId
 pub fn CfgNodeId::to_int(Self) -> Int32
 
 #derive(Eq, @debug.Debug)

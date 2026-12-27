@@ -1,8 +1,8 @@
 ///|
 /// Identifier for an AST node tracked by the CFG layer.
 #derive(Eq, Compare, Hash, Debug)
-pub struct CfgAstId {
-  priv value : Int32
+struct CfgAstId {
+  value : Int32
 }
 
 ///|
@@ -13,7 +13,7 @@ pub extend CfgAstId with Eq::{not_equal, equal}
 ///|
 #deprecated
 #doc(hidden)
-pub extend CfgAstId with Compare::{op_lt, op_le, op_ge, compare, op_gt}
+pub extend CfgAstId with Compare::{lt, le, ge, compare, gt}
 
 ///|
 #deprecated
@@ -34,8 +34,8 @@ pub fn CfgAstId::to_int(self : CfgAstId) -> Int32 {
 ///|
 /// Identifier for a graph node in the lowered control-flow graph.
 #derive(Eq, Compare, Hash, Debug)
-pub struct CfgNodeId {
-  priv value : Int32
+struct CfgNodeId {
+  value : Int32
 }
 
 ///|
@@ -46,7 +46,7 @@ pub extend CfgNodeId with Eq::{not_equal, equal}
 ///|
 #deprecated
 #doc(hidden)
-pub extend CfgNodeId with Compare::{op_lt, op_le, op_ge, compare, op_gt}
+pub extend CfgNodeId with Compare::{lt, le, ge, compare, gt}
 
 ///|
 #deprecated

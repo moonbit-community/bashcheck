@@ -65,7 +65,7 @@ pub extend SpaceStatus with Eq::{not_equal, equal}
 ///|
 #deprecated
 #doc(hidden)
-pub extend SpaceStatus with Compare::{op_lt, op_le, op_ge, compare, op_gt}
+pub extend SpaceStatus with Compare::{lt, le, ge, compare, gt}
 
 ///|
 #deprecated
@@ -90,7 +90,7 @@ pub extend NumericalStatus with Eq::{not_equal, equal}
 ///|
 #deprecated
 #doc(hidden)
-pub extend NumericalStatus with Compare::{op_lt, op_le, op_ge, compare, op_gt}
+pub extend NumericalStatus with Compare::{lt, le, ge, compare, gt}
 
 ///|
 #deprecated
@@ -142,10 +142,10 @@ pub extend ProgramState with Eq::{not_equal, equal}
 ///|
 /// Dataflow results derived from a `CFG`.
 #derive(Eq)
-pub struct CfgAnalysis {
-  priv cfg : CFG
-  priv live_node_states : Array[(ProgramState, ProgramState)?]
-  priv node_states : Array[(ProgramState, ProgramState)?]
+struct CfgAnalysis {
+  cfg : CFG
+  live_node_states : Array[(ProgramState, ProgramState)?]
+  node_states : Array[(ProgramState, ProgramState)?]
 }
 
 ///|

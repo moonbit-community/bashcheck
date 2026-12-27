@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "moonbit-community/bashcheck/semantics"
 
 import {
@@ -121,14 +121,10 @@ pub fn walk_word_part(@parser.WordPart, (@parser.WordPart) -> Unit) -> Unit
 
 // Types and methods
 #derive(Eq, @debug.Debug)
-pub struct IndexedScript {
-  // private fields
-}
+type IndexedScript
 
 #derive(Compare, Eq, Hash, @debug.Debug)
-pub struct NodeId {
-  // private fields
-}
+type NodeId
 
 #derive(Eq, @debug.Debug)
 pub enum NodeRef {
