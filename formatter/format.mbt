@@ -216,9 +216,9 @@ fn shorten_text(text : String, max_length : Int32) -> String {
   if text.length() <= max_length {
     text
   } else if max_length <= 3 {
-    text.clamped_view(end=max_length).to_owned()
+    text[:max_length].to_owned()
   } else {
-    text.clamped_view(end=max_length - 3).to_owned() + "..."
+    text[:max_length - 3].to_owned() + "..."
   }
 }
 
