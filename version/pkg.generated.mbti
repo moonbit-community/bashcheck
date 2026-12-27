@@ -2,7 +2,7 @@
 package "moonbit-community/bashcheck/version"
 
 // Values
-pub const BASHCHECK_VERSION : String = "0.0.3"
+pub const BASHCHECK_VERSION : String = "0.0.4"
 
 // Errors
 
