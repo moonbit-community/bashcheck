@@ -1,0 +1,732 @@
+----
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/path",
+  "moonbitlang/core/set",
+  "moonbitlang/core/string",
+}
+----
+
+///|
+/// Audit production reachability using MoonBit's compiler-resolved references.
+/// Function values (suite registrations), methods and initializer references
+/// are edges, not just syntactic calls. Tests and generated derivations are
+/// excluded. Target-specific declarations are merged by source location, with
+/// no allowlist.
+
+///|
+const MAX_CONCURRENCY : Int32 = 4
+
+///|
+priv suberror UsageError {
+  UsageError(String)
+}
+
+///|
+priv suberror ScriptFailure {
+  ScriptFailure(String)
+}
+
+///|
+priv struct Options {
+  targets : Array[String]
+  json : Bool
+  internal_only : Bool
+}
+
+///|
+priv struct SymbolNode {
+  path : String
+  tag : String
+  range_start : Int32
+  range_end : Int32
+  name_line : Int32
+  name_col : Int32
+  name : String
+  mut has_external_refs : Bool
+  mut has_any_external_refs : Bool
+  raw : Map[String, Json]
+}
+
+///|
+priv struct Reference {
+  path : String
+  range : String
+  is_test : Bool
+}
+
+///|
+fn is_test_path(path : String) -> Bool {
+  path.has_suffix("_test.mbt") ||
+  path.has_suffix("_wbtest.mbt") ||
+  path.has_suffix(".mbt.md")
+}
+
+///|
+fn is_word_char(ch : UInt16) -> Bool {
+  (ch >= 'a'.to_int().to_uint16() && ch <= 'z'.to_int().to_uint16()) ||
+  (ch >= 'A'.to_int().to_uint16() && ch <= 'Z'.to_int().to_uint16()) ||
+  (ch >= '0'.to_int().to_uint16() && ch <= '9'.to_int().to_uint16()) ||
+  ch == '_'.to_int().to_uint16()
+}
+
+///|
+fn has_fn_word(body : String) -> Bool {
+  let len = body.length()
+  let f_code = 'f'.to_int().to_uint16()
+  let n_code = 'n'.to_int().to_uint16()
+  let mut i = 0
+  while i + 1 < len {
+    if body.code_unit_at(i) == f_code && body.code_unit_at(i + 1) == n_code {
+      let before_ok = i == 0 || !is_word_char(body.code_unit_at(i - 1))
+      let after_ok = i + 2 == len || !is_word_char(body.code_unit_at(i + 2))
+      if before_ok && after_ok {
+        return true
+      }
+    }
+    i += 1
+  }
+  false
+}
+
+///|
+fn split_lines(text : String) -> Array[String] {
+  let lines : Array[String] = []
+  for part in text.split("\n") {
+    let s = part.to_owned()
+    if s.has_suffix("\r") {
+      lines.push(s.exact_view(end=s.length() - 1).to_owned())
+    } else {
+      lines.push(s)
+    }
+  }
+  lines
+}
+
+///|
+fn slice_body(lines : Array[String], start : Int32, end : Int32) -> String {
+  let from = if start - 1 < 0 { 0 } else { start - 1 }
+  let to = if end > lines.length() { lines.length() } else { end }
+  if from >= to {
+    return ""
+  }
+  let parts : Array[String] = []
+  for i in from..<to {
+    parts.push(lines[i])
+  }
+  parts.join("\n")
+}
+
+///|
+async fn find_repo_root() -> String {
+  let mut dir = @path.Path(@fs.realpath("."))
+  while true {
+    if @fs.exists((dir / "moon.mod").0) {
+      return dir.0
+    }
+    let parent = dir.dirname()
+    if parent == dir {
+      return @fs.realpath(".")
+    }
+    dir = parent
+  }
+  @fs.realpath(".")
+}
+
+///|
+async fn run_moon(root : String, args : Array[String]) -> Unit {
+  let result = @process.run(
+    "moon",
+    args,
+    cwd=root,
+    stdin=Empty,
+    stdout=Collect,
+    stderr=Collect,
+  )
+  let stdout = result.stdout_text()
+  let stderr = result.stderr_text()
+  if result.exit_code != 0 {
+    let msg = if stderr != "" {
+      stderr
+    } else if stdout != "" {
+      stdout
+    } else {
+      "moon exited with status \{result.exit_code}"
+    }
+    raise ScriptFailure(msg)
+  }
+  if args.length() > 0 && args[0] != "check" {
+    @stdio.stdout.text.write(stdout)
+  }
+  @stdio.stderr.text.write(stderr)
+}
+
+///|
+async fn moon_ide_json(root : String, args : Array[String]) -> Json {
+  let full_args : Array[String] = ["ide"]
+  for arg in args {
+    full_args.push(arg)
+  }
+  let result = @process.run(
+    "moon",
+    full_args,
+    cwd=root,
+    stdin=Empty,
+    stdout=Collect,
+    stderr=Collect,
+  )
+  let stdout = result.stdout_text()
+  let stderr = result.stderr_text()
+  if result.exit_code != 0 {
+    let msg = if stderr != "" {
+      stderr
+    } else if stdout != "" {
+      stdout
+    } else {
+      "moon ide exited with status \{result.exit_code}"
+    }
+    raise ScriptFailure(msg)
+  }
+  @json.parse(stdout)
+}
+
+///|
+fn json_object(
+  value : Json,
+  context : String,
+) -> Map[String, Json] raise ScriptFailure {
+  match value {
+    Object(map) => map
+    _ => raise ScriptFailure("\{context}: expected JSON object")
+  }
+}
+
+///|
+fn json_array(
+  value : Json,
+  context : String,
+) -> Array[Json] raise ScriptFailure {
+  match value {
+    Array(items) => items
+    _ => raise ScriptFailure("\{context}: expected JSON array")
+  }
+}
+
+///|
+fn json_string_field(
+  map : Map[String, Json],
+  key : String,
+  context : String,
+) -> String raise ScriptFailure {
+  match map.get(key) {
+    Some(String(s)) => s
+    _ => raise ScriptFailure("\{context}: missing string field \{key}")
+  }
+}
+
+///|
+fn json_bool_field(map : Map[String, Json], key : String) -> Bool {
+  match map.get(key) {
+    Some(True) => true
+    _ => false
+  }
+}
+
+///|
+fn json_int_array_field(
+  map : Map[String, Json],
+  key : String,
+  context : String,
+) -> Array[Int32] raise ScriptFailure {
+  let items = match map.get(key) {
+    Some(Array(arr)) => arr
+    _ => raise ScriptFailure("\{context}: missing array field \{key}")
+  }
+  let out : Array[Int32] = []
+  for item in items {
+    match item {
+      Number(n, ..) => out.push(n.to_int())
+      _ => raise ScriptFailure("\{context}: expected integer in \{key}")
+    }
+  }
+  out
+}
+
+///|
+fn json_string_array_field(
+  map : Map[String, Json],
+  key : String,
+  context : String,
+) -> Array[String] raise ScriptFailure {
+  let items = match map.get(key) {
+    Some(Array(arr)) => arr
+    _ => raise ScriptFailure("\{context}: missing array field \{key}")
+  }
+  let out : Array[String] = []
+  for item in items {
+    match item {
+      String(s) => out.push(s)
+      _ => raise ScriptFailure("\{context}: expected string in \{key}")
+    }
+  }
+  out
+}
+
+///|
+fn parse_references(value : Json) -> Array[Reference] {
+  let refs : Array[Reference] = []
+  if value is Array(items) {
+    for item in items {
+      if item is Object(map) {
+        let path = match map.get("path") {
+          Some(String(s)) => s
+          _ => continue
+        }
+        let range = match map.get("range") {
+          Some(String(s)) => s
+          _ => continue
+        }
+        let is_test = json_bool_field(map, "is_test")
+        refs.push({ path, range, is_test, })
+      }
+    }
+  }
+  refs
+}
+
+///|
+fn parse_line_col_start(range : String) -> (Int32, Int32)? {
+  let first_part = range.split("-").next().unwrap_or("")
+  let parts = first_part.split(":")
+  let line_view = match parts.next() {
+    Some(v) => v
+    None => return None
+  }
+  let col_view = match parts.next() {
+    Some(v) => v
+    None => return None
+  }
+  let line = Some(@string.parse_int(line_view)) catch { _ => None }
+  let col = Some(@string.parse_int(col_view)) catch { _ => None }
+  match (line, col) {
+    (Some(l), Some(c)) => Some((l, c))
+    _ => None
+  }
+}
+
+///|
+fn parse_first_line(range : String) -> Int32? {
+  let line_view = range.split(":").next().unwrap_or("")
+  Some(@string.parse_int(line_view)) catch {
+    _ => None
+  }
+}
+
+///|
+fn node_to_json(node : SymbolNode) -> Json {
+  let obj : Map[String, Json] = Map([])
+  for k, v in node.raw {
+    obj[k] = v
+  }
+  if node.tag == "0x1001" {
+    obj["has_external_refs"] = Json::boolean(node.has_external_refs)
+    obj["has_any_external_refs"] = Json::boolean(node.has_any_external_refs)
+  }
+  Json::object(obj)
+}
+
+///|
+async fn audit(
+  root : String,
+  target : String,
+  internal_only : Bool,
+) -> Array[SymbolNode] {
+  run_moon(root, ["check", "--target", target])
+  run_moon(root, ["ide", "gen-symbols", "--no-check", "--target", target])
+  let root_path = @path.Path(root)
+  let symbol_path = (root_path / "symbols.jsonl").0
+  let symbol_lines_res : Result[Array[String], Error] = Ok(
+    split_lines(@fs.read_text(symbol_path)),
+  ) catch {
+    err => Err(err)
+  }
+  @fs.remove(symbol_path, allow_missing=true)
+  let symbol_lines = match symbol_lines_res {
+    Ok(lines) => lines
+    Err(err) => raise err
+  }
+  let text : Map[String, Array[String]] = Map([])
+  let nodes : Array[SymbolNode] = []
+  for line in symbol_lines {
+    if line == "" {
+      continue
+    }
+    let parsed = @json.parse(line)
+    let map = json_object(parsed, "symbols.jsonl")
+    let pkg = json_string_field(map, "pkg", "symbols.jsonl")
+    let path = json_string_field(map, "path", "symbols.jsonl")
+    if !pkg.has_prefix("moonbit-community/bashcheck") || is_test_path(path) {
+      continue
+    }
+    let file_lines = match text.get(path) {
+      Some(lines) => lines
+      None => {
+        let lines = split_lines(@fs.read_text((root_path / path).0))
+        text[path] = lines
+        lines
+      }
+    }
+    let range = json_int_array_field(map, "range", "symbols.jsonl")
+    let name_range = json_int_array_field(map, "name_range", "symbols.jsonl")
+    if range.length() < 3 || name_range.length() < 2 {
+      continue
+    }
+    let start = range[0]
+    let end = range[2]
+    let body = slice_body(file_lines, start, end)
+    let tag = json_string_field(map, "tag", "symbols.jsonl")
+    if (tag != "0x1000" && tag != "0x1001" && tag != "0x800") ||
+      !has_fn_word(body) {
+      continue
+    }
+    // Compiler-generated derive/extend methods have no fn source declaration.
+    let kind = json_string_array_field(map, "kind", "symbols.jsonl")
+    let name_parts : Array[String] = []
+    for i in 1..<kind.length() {
+      name_parts.push(kind[i])
+    }
+    let name = name_parts.join("::")
+    map["name"] = Json::string(name)
+    map["body"] = Json::string(body)
+    nodes.push({
+      path,
+      tag,
+      range_start: start,
+      range_end: end,
+      name_line: name_range[0],
+      name_col: name_range[1],
+      name,
+      has_external_refs: false,
+      has_any_external_refs: false,
+      raw: map,
+    })
+  }
+  let by_location : Map[(String, Int32, Int32), Int32] = Map([])
+  let by_file : Map[String, Array[Int32]] = Map([])
+  let file_order : Array[String] = []
+  let edges : Array[@set.Set[Int32]] = []
+  let roots : @set.Set[Int32] = @set.Set([])
+  for index, node in nodes {
+    by_location[(node.path, node.name_line, node.name_col)] = index
+    match by_file.get(node.path) {
+      Some(list) => list.push(index)
+      None => {
+        by_file[node.path] = [index]
+        file_order.push(node.path)
+      }
+    }
+    edges.push(@set.Set([]))
+    if node.path == "main.mbt" {
+      roots.insert(index)
+    }
+  }
+  fn owner(path : String, line : Int32) -> Int32? {
+    match by_file.get(path) {
+      Some(indices) => {
+        for index in indices {
+          let node = nodes[index]
+          if node.range_start <= line && line <= node.range_end {
+            return Some(index)
+          }
+        }
+        None
+      }
+      None => None
+    }
+  }
+
+  fn add_references(index : Int32, refs : Array[Reference]) -> Unit raise {
+    for r in refs {
+      let ref_p = @path.Path(r.path)
+      let rel_path = if ref_p.is_absolute() {
+        ref_p.relative(base=root_path).0
+      } else {
+        r.path
+      }
+      if r.is_test || is_test_path(rel_path) || !text.contains(rel_path) {
+        continue
+      }
+      let line = match parse_first_line(r.range) {
+        Some(l) => l
+        None => continue
+      }
+      match owner(rel_path, line) {
+        None =>
+          // Initializers and explicit trait implementations can execute without
+          // a direct function call at the use site.
+          roots.insert(index)
+        Some(source) => edges[source].insert(index)
+      }
+    }
+  }
+
+  let codelens_tasks : Array[async () -> (String, Json)] = file_order.map(fn(
+    path,
+  ) {
+    async fn() {
+      (
+        path,
+        moon_ide_json(root, ["codelens", path, "--no-check", "--target", target]),
+      )
+    }
+  })
+  let lenses = @async.all(codelens_tasks, max_concurrency=MAX_CONCURRENCY)
+  for pair in lenses {
+    let (path, entries_json) = pair
+    let entries = json_array(entries_json, "codelens")
+    for entry in entries {
+      let entry_map = json_object(entry, "codelens")
+      let command_json = match entry_map.get("command") {
+        Some(c) => c
+        None => continue
+      }
+      let command_map = json_object(command_json, "codelens.command")
+      if json_string_field(command_map, "command", "codelens.command") !=
+        "moonbit.action.goToLocations" {
+        continue
+      }
+      let args = match command_map.get("arguments") {
+        Some(Array(a)) => a
+        _ => continue
+      }
+      if args.length() < 3 {
+        continue
+      }
+      let loc_str = match args[1] {
+        String(s) => s
+        _ => continue
+      }
+      match parse_line_col_start(loc_str) {
+        Some((line, column)) =>
+          match by_location.get((path, line, column)) {
+            Some(index) => add_references(index, parse_references(args[2]))
+            None => ()
+          }
+        None => ()
+      }
+    }
+  }
+  let public_indices : Array[Int32] = []
+  for index, node in nodes {
+    if node.tag == "0x1001" {
+      public_indices.push(index)
+    }
+  }
+  let outside_tasks : Array[async () -> (Int32, Array[Reference])] = public_indices.map(fn(
+      index,
+    ) {
+      async fn() {
+        let node = nodes[index]
+        let loc = "\{node.path}:\{node.name_line}:\{node.name_col}"
+        let raw_refs = moon_ide_json(root, [
+          "find-references", "--loc", loc, "--json", "--no-check", "--target", target,
+        ])
+        (index, parse_references(raw_refs))
+      }
+    },
+  )
+  let outside = @async.all(outside_tasks, max_concurrency=MAX_CONCURRENCY)
+  for pair in outside {
+    let (index, refs) = pair
+    add_references(index, refs)
+    let own_directory = (root_path / nodes[index].path).dirname().0
+    let mut has_ext = false
+    let mut has_any_ext = false
+    for r in refs {
+      let ref_dir = @path.Path(r.path).dirname().0
+      if !r.is_test && ref_dir != own_directory {
+        has_ext = true
+      }
+      if ref_dir != own_directory || r.is_test {
+        has_any_ext = true
+      }
+    }
+    nodes[index].has_external_refs = has_ext
+    // Test-only external references still require visibility until migration.
+    nodes[index].has_any_external_refs = has_any_ext
+  }
+  let live : @set.Set[Int32] = @set.Set([])
+  let pending : Array[Int32] = []
+  for r in roots {
+    live.insert(r)
+    pending.push(r)
+  }
+  while pending.length() > 0 {
+    match pending.pop() {
+      Some(current) =>
+        for next_index in edges[current] {
+          if !live.contains(next_index) {
+            live.insert(next_index)
+            pending.push(next_index)
+          }
+        }
+      None => break
+    }
+  }
+  let result : Array[SymbolNode] = []
+  if internal_only {
+    for node in nodes {
+      if node.tag == "0x1001" && !node.has_any_external_refs {
+        result.push(node)
+      }
+    }
+  } else {
+    for index, node in nodes {
+      if !live.contains(index) {
+        result.push(node)
+      }
+    }
+  }
+  result
+}
+
+///|
+fn parse_arguments(args : Array[String]) -> Options? raise UsageError {
+  let targets : Array[String] = []
+  let mut json = false
+  let mut internal_only = false
+  let mut index = 0
+  while index < args.length() {
+    let arg = args[index]
+    if arg == "-h" || arg == "--help" {
+      println(
+        "Usage: moon run --target native scripts/audit_reachability.mbtx -- [--target wasm|native] [--json] [--internal-only]\n" +
+        "Repeat --target to select backends; the default audits both wasm and native.\n" +
+        "--internal-only reports exports whose references are entirely production-local.",
+      )
+      return None
+    }
+    if arg == "--json" {
+      json = true
+    } else if arg == "--internal-only" {
+      internal_only = true
+    } else if arg == "--target" || arg.has_prefix("--target=") {
+      let target = if arg == "--target" {
+        index += 1
+        if index < args.length() {
+          args[index]
+        } else {
+          ""
+        }
+      } else {
+        arg.exact_view(start="--target=".length()).to_owned()
+      }
+      if target != "wasm" && target != "native" {
+        raise UsageError("--target requires wasm or native")
+      }
+      targets.push(target)
+    } else {
+      raise UsageError("Unknown argument: \{arg}")
+    }
+    index += 1
+  }
+  if targets.is_empty() {
+    targets.push("wasm")
+    targets.push("native")
+  }
+  Some({ targets, json, internal_only, })
+}
+
+///|
+fn compare_rows(left : SymbolNode, right : SymbolNode) -> Int32 {
+  let p = left.path.compare(right.path)
+  if p != 0 {
+    return p
+  }
+  let l = left.name_line.compare(right.name_line)
+  if l != 0 {
+    return l
+  }
+  left.name.compare(right.name)
+}
+
+///|
+async fn run_audit(options : Options) -> Int32 {
+  let root = find_repo_root()
+  let mut dead : Map[(String, Int32, String), SymbolNode]? = None
+  for target in options.targets {
+    let found : Map[(String, Int32, String), SymbolNode] = Map([])
+    for node in audit(root, target, options.internal_only) {
+      found[(node.path, node.name_line, node.name)] = node
+    }
+    // A declaration is unreachable only when it is unreachable on every target.
+    dead = match dead {
+      None => Some(found)
+      Some(prev) => {
+        let intersected : Map[(String, Int32, String), SymbolNode] = Map([])
+        for key, node in prev {
+          if found.contains(key) {
+            intersected[key] = node
+          }
+        }
+        Some(intersected)
+      }
+    }
+  }
+  let rows : Array[SymbolNode] = []
+  if dead is Some(map) {
+    for _, node in map {
+      rows.push(node)
+    }
+  }
+  rows.sort_by(compare_rows)
+  if options.json {
+    let json_rows = rows.map(node_to_json)
+    println(Json::array(json_rows).stringify(indent=2))
+  } else {
+    for node in rows {
+      println("\{node.path}:\{node.name_line}: unreachable \{node.name}")
+    }
+    println("\{rows.length()} unreachable production functions")
+  }
+  if rows.length() > 0 {
+    1
+  } else {
+    0
+  }
+}
+
+///|
+fn main {
+  let raw_args = @env.args()
+  let user_args : Array[String] = []
+  for i in 1..<raw_args.length() {
+    user_args.push(raw_args[i])
+  }
+  let options = parse_arguments(user_args) catch {
+    UsageError(msg) => {
+      @stdio.stderr.text.write("\{msg}\n")
+      @env.exit(2)
+    }
+  }
+  if options is Some(opts) {
+    let code = run_audit(opts) catch {
+      ScriptFailure(msg) => {
+        @stdio.stderr.text.write("\{msg}\n")
+        @env.exit(1)
+      }
+      err => {
+        @stdio.stderr.text.write("\{err}\n")
+        @env.exit(1)
+      }
+    }
+    if code != 0 {
+      @env.exit(code)
+    }
+  }
+}

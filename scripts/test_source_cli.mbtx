@@ -1,0 +1,872 @@
+----
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/path",
+}
+----
+
+///|
+/// Real-file CLI regressions with static ShellCheck 0.11.0 source baselines.
+/// CI requires no oracle. `--oracle` compares against a locally installed
+/// 0.11.0, with intentional duplicate-policy differences recorded in
+/// `e2etests/README.md`. Both targets run actual processes.
+
+///|
+const CODES : String = "1090,1091,1092,1093,1094,2086,2154"
+
+///|
+const PROCESS_TIMEOUT_MS : Int32 = 120_000
+
+///|
+priv suberror UsageError {
+  UsageError(String)
+}
+
+///|
+priv suberror ScriptFailure {
+  ScriptFailure(String)
+}
+
+///|
+priv struct Options {
+  target : String
+  oracle : Bool
+}
+
+///|
+priv struct ProcOutput {
+  status : Int32
+  stdout : String
+  stderr : String
+}
+
+///|
+priv struct Position {
+  code : Int32
+  file : String
+  line : Int32
+  column : Int32
+}
+
+///|
+impl Eq for Position with fn equal(self, other) {
+  self.code == other.code &&
+  self.file == other.file &&
+  self.line == other.line &&
+  self.column == other.column
+}
+
+///|
+impl Compare for Position with fn compare(self, other) {
+  let c = self.code.compare(other.code)
+  if c != 0 {
+    return c
+  }
+  let f = self.file.compare(other.file)
+  if f != 0 {
+    return f
+  }
+  let l = self.line.compare(other.line)
+  if l != 0 {
+    return l
+  }
+  self.column.compare(other.column)
+}
+
+///|
+priv struct Diagnostic {
+  file : String
+  line : Int32
+  column : Int32
+  end_line : Int32
+  end_column : Int32
+  level : String
+  code : Int32
+}
+
+///|
+impl Eq for Diagnostic with fn equal(self, other) {
+  self.file == other.file &&
+  self.line == other.line &&
+  self.column == other.column &&
+  self.end_line == other.end_line &&
+  self.end_column == other.end_column &&
+  self.level == other.level &&
+  self.code == other.code
+}
+
+///|
+impl Compare for Diagnostic with fn compare(self, other) {
+  let f = self.file.compare(other.file)
+  if f != 0 {
+    return f
+  }
+  let l = self.line.compare(other.line)
+  if l != 0 {
+    return l
+  }
+  let c = self.column.compare(other.column)
+  if c != 0 {
+    return c
+  }
+  let el = self.end_line.compare(other.end_line)
+  if el != 0 {
+    return el
+  }
+  let ec = self.end_column.compare(other.end_column)
+  if ec != 0 {
+    return ec
+  }
+  let lv = self.level.compare(other.level)
+  if lv != 0 {
+    return lv
+  }
+  self.code.compare(other.code)
+}
+
+///|
+fn pos(code : Int32, file : String, line : Int32, column : Int32) -> Position {
+  { code, file, line, column, }
+}
+
+///|
+fn sort_positions(rows : Array[Position]) -> Array[Position] {
+  let out = rows.copy()
+  out.sort()
+  out
+}
+
+///|
+fn format_positions(rows : Array[Position]) -> String {
+  let items = rows.map(fn(p) {
+    "[\{p.code}, \"\{p.file}\", \{p.line}, \{p.column}]"
+  })
+  "[" + items.join(", ") + "]"
+}
+
+///|
+fn parse_arguments(args : Array[String]) -> Options? raise UsageError {
+  let mut target = "native"
+  let mut oracle = false
+  let mut index = 0
+  while index < args.length() {
+    let arg = args[index]
+    if arg == "-h" || arg == "--help" {
+      println(
+        "Usage: moon run --target native scripts/test_source_cli.mbtx -- [--target wasm|native] [--oracle]\n" +
+        "Run real-file source CLI regressions (default: native).\n" +
+        "--oracle also compares against local ShellCheck 0.11.0, with documented duplicate-policy differences.",
+      )
+      return None
+    }
+    if arg == "--oracle" {
+      oracle = true
+    } else if arg == "--target" || arg.has_prefix("--target=") {
+      let value = if arg == "--target" {
+        index += 1
+        if index < args.length() {
+          args[index]
+        } else {
+          ""
+        }
+      } else {
+        arg.exact_view(start="--target=".length()).to_owned()
+      }
+      if value != "wasm" && value != "native" {
+        raise UsageError("--target requires wasm or native")
+      }
+      target = value
+    } else {
+      raise UsageError("Unknown argument: \{arg}")
+    }
+    index += 1
+  }
+  Some({ target, oracle, })
+}
+
+///|
+async fn find_repo_root() -> String {
+  let mut dir = @path.Path(@fs.realpath("."))
+  while true {
+    if @fs.exists((dir / "moon.mod").0) {
+      return dir.0
+    }
+    let parent = dir.dirname()
+    if parent == dir {
+      return @fs.realpath(".")
+    }
+    dir = parent
+  }
+  @fs.realpath(".")
+}
+
+///|
+async fn run_process(
+  executable : String,
+  args : Array[String],
+  cwd~ : String,
+) -> ProcOutput {
+  let result = @async.with_timeout(PROCESS_TIMEOUT_MS, () => {
+    @process.run(
+      executable,
+      args,
+      cwd~,
+      stdin=Empty,
+      stdout=Collect,
+      stderr=Collect,
+      cancel_handler=@process.hard_cancel(),
+    )
+  })
+  {
+    status: result.exit_code,
+    stdout: result.stdout_text(),
+    stderr: result.stderr_text(),
+  }
+}
+
+///|
+fn assert_cond(cond : Bool, message : String) -> Unit raise ScriptFailure {
+  if !cond {
+    raise ScriptFailure(message)
+  }
+}
+
+///|
+fn json_object(
+  value : Json,
+  context : String,
+) -> Map[String, Json] raise ScriptFailure {
+  match value {
+    Object(map) => map
+    _ => raise ScriptFailure("\{context}: expected JSON object")
+  }
+}
+
+///|
+fn json_array(
+  value : Json,
+  context : String,
+) -> Array[Json] raise ScriptFailure {
+  match value {
+    Array(items) => items
+    _ => raise ScriptFailure("\{context}: expected JSON array")
+  }
+}
+
+///|
+fn json_string_field(
+  map : Map[String, Json],
+  key : String,
+  context : String,
+) -> String raise ScriptFailure {
+  match map.get(key) {
+    Some(String(s)) => s
+    _ => raise ScriptFailure("\{context}: missing string field \{key}")
+  }
+}
+
+///|
+fn json_int_field(
+  map : Map[String, Json],
+  key : String,
+  context : String,
+) -> Int32 raise ScriptFailure {
+  match map.get(key) {
+    Some(Number(n, ..)) => n.to_int()
+    _ => raise ScriptFailure("\{context}: missing integer field \{key}")
+  }
+}
+
+///|
+fn parse_diagnostics(
+  output : String,
+  context : String,
+) -> Array[Diagnostic] raise {
+  let root = @json.parse(output)
+  let items = json_array(root, context)
+  let out : Array[Diagnostic] = []
+  for item in items {
+    let map = json_object(item, context)
+    out.push({
+      file: json_string_field(map, "file", context),
+      line: json_int_field(map, "line", context),
+      column: json_int_field(map, "column", context),
+      end_line: json_int_field(map, "endLine", context),
+      end_column: json_int_field(map, "endColumn", context),
+      level: json_string_field(map, "level", context),
+      code: json_int_field(map, "code", context),
+    })
+  }
+  out
+}
+
+///|
+fn diagnostic_positions(diagnostics : Array[Diagnostic]) -> Array[Position] {
+  let rows = diagnostics.map(fn(d) { pos(d.code, d.file, d.line, d.column) })
+  sort_positions(rows)
+}
+
+///|
+fn count_occurrences(text : String, needle : String) -> Int32 {
+  let mut count = 0
+  for _ in text.split(needle) {
+    count += 1
+  }
+  count - 1
+}
+
+///|
+async fn run_suite(options : Options) -> Unit {
+  let root = find_repo_root()
+  let build = run_process(
+    "moon",
+    ["build", "--target", options.target],
+    cwd=root,
+  )
+  @stdio.stdout.text.write(build.stdout)
+  @stdio.stderr.text.write(build.stderr)
+  assert_cond(build.status == 0, "moon build failed")
+  let ext = if options.target == "native" { "exe" } else { "wasm" }
+  let artifact = (@path.Path(root) /
+    "_build" /
+    options.target /
+    "debug" /
+    "build" /
+    "bashcheck.\{ext}").0
+  let command : Array[String] = if options.target == "native" {
+    [artifact]
+  } else {
+    ["moonrun", artifact]
+  }
+  if options.oracle {
+    let version = run_process("shellcheck", ["--version"], cwd=root)
+    assert_cond(version.status == 0, version.stderr)
+    assert_cond(version.stdout.contains("version: 0.11.0"), version.stdout)
+  }
+  let work = @fs.tmpdir(prefix="bashcheck-source-")
+  let runner : SuiteRunner = {
+    work,
+    work_path: @path.Path(work),
+    command,
+    oracle: options.oracle,
+    cases: 0,
+  }
+  let result : Result[Unit, Error] = Ok(runner.run_all(options.target)) catch {
+    err => Err(err)
+  }
+  @fs.remove(work, recursive=true, allow_missing=true)
+  match result {
+    Ok(_) => ()
+    Err(err) => raise err
+  }
+}
+
+///|
+priv struct SuiteRunner {
+  work : String
+  work_path : @path.Path
+  command : Array[String]
+  oracle : Bool
+  mut cases : Int32
+}
+
+///|
+async fn SuiteRunner::write(
+  self : SuiteRunner,
+  name : String,
+  text : String,
+) -> Unit {
+  let target_path = self.work_path / name
+  @fs.mkdir(target_path.dirname().0, recursive=true, allow_existing=true)
+  @fs.write_text(target_path.0, text)
+}
+
+///|
+async fn SuiteRunner::run(
+  self : SuiteRunner,
+  args : Array[String],
+  executable? : Array[String],
+) -> ProcOutput {
+  let exec = executable.unwrap_or(self.command)
+  let full_args : Array[String] = []
+  for i in 1..<exec.length() {
+    full_args.push(exec[i])
+  }
+  for arg in args {
+    full_args.push(arg)
+  }
+  run_process(exec[0], full_args, cwd=self.work)
+}
+
+///|
+async fn SuiteRunner::check(
+  self : SuiteRunner,
+  label : String,
+  args : Array[String],
+  expected : Array[Position],
+  rc~ : Bool = false,
+  oracle_expected? : Array[Position],
+) -> Unit {
+  let oracle_exp = oracle_expected.unwrap_or(expected)
+  let flags : Array[String] = []
+  if !rc {
+    flags.push("--norc")
+  }
+  flags.push("-fjson")
+  flags.push("-i\{CODES}")
+  for arg in args {
+    flags.push(arg)
+  }
+  let result = self.run(flags)
+  assert_cond(result.stderr == "", "\{label}: \{result.stderr}")
+  let diagnostics = parse_diagnostics(result.stdout, label)
+  let actual_positions = diagnostic_positions(diagnostics)
+  let expected_sorted = sort_positions(expected)
+  assert_cond(
+    actual_positions == expected_sorted,
+    "\{label}: expected \{format_positions(expected_sorted)}, got \{format_positions(actual_positions)}\n\{result.stdout}",
+  )
+  let expected_status = if expected.length() > 0 { 1 } else { 0 }
+  assert_cond(
+    result.status == expected_status,
+    "\{label}: expected exit \{expected_status}, got \{result.status}",
+  )
+  if self.oracle {
+    let reference = self.run(flags, executable=["shellcheck"])
+    assert_cond(reference.stderr == "", "\{label}: \{reference.stderr}")
+    let ref_diagnostics = parse_diagnostics(reference.stdout, label)
+    let ref_positions = diagnostic_positions(ref_diagnostics)
+    let oracle_sorted = sort_positions(oracle_exp)
+    assert_cond(
+      ref_positions == oracle_sorted,
+      "\{label} (oracle): expected \{format_positions(oracle_sorted)}, got \{format_positions(ref_positions)}\n\{reference.stdout}",
+    )
+    // Compare exact end positions and severity too, retaining every row.
+    // Intentional duplicate/alias cases spell out their oracle arrays above.
+    // OS error text and fix precedence are implementation-specific.
+    let expected_reference : Array[Diagnostic] = []
+    for row in oracle_exp {
+      let mut matched : Diagnostic? = None
+      for d in diagnostics {
+        if d.file == row.file &&
+          d.code == row.code &&
+          d.line == row.line &&
+          d.column == row.column {
+          matched = Some(d)
+          break
+        }
+      }
+      if matched is None {
+        for d in diagnostics {
+          if d.code == row.code && d.line == row.line && d.column == row.column {
+            matched = Some(d)
+            break
+          }
+        }
+      }
+      match matched {
+        Some(d) => expected_reference.push({ ..d, file: row.file, })
+        None =>
+          raise ScriptFailure(
+            "\{label}: missing oracle diagnostic \{row.code} \{row.file}:\{row.line}:\{row.column}",
+          )
+      }
+    }
+    ref_diagnostics.sort()
+    expected_reference.sort()
+    assert_cond(
+      ref_diagnostics == expected_reference,
+      "\{label}: oracle signature mismatch",
+    )
+    assert_cond(
+      reference.status == result.status,
+      "\{label}: oracle exit code mismatch",
+    )
+  }
+  self.cases += 1
+}
+
+///|
+async fn SuiteRunner::run_all(self : SuiteRunner, target : String) -> Unit {
+  self.write("main.sh", "#!/bin/bash\nsource lib.sh\necho \"$bar\"\n")
+  self.write("lib.sh", "bar=\"hello world\"\necho $bar\n")
+  self.check("default permission", ["main.sh"], [
+    pos(1091, "main.sh", 2, 8),
+    pos(2154, "main.sh", 3, 7),
+  ])
+  self.check("a does not allow files", ["-a", "main.sh"], [
+    pos(1091, "main.sh", 2, 8),
+    pos(2154, "main.sh", 3, 7),
+  ])
+  self.check("load without source diagnostics", ["-x", "main.sh"], [])
+  self.check("a+x source diagnostics", ["-ax", "main.sh"], [
+    pos(2086, "lib.sh", 2, 6),
+  ])
+  self.check("explicit input permits source", ["main.sh", "lib.sh"], [
+    pos(2086, "lib.sh", 2, 6),
+  ])
+  self.check(
+    "explicit input with a",
+    ["-a", "main.sh", "lib.sh"],
+    [pos(2086, "lib.sh", 2, 6)],
+    oracle_expected=[pos(2086, "lib.sh", 2, 6), pos(2086, "lib.sh", 2, 6)],
+  )
+  self.write("functions.sh", "fill() { bar=\"hello world\"; }\n")
+  self.write(
+    "call.sh", "#!/bin/bash\nsource functions.sh\nfill\necho \"$bar\"\n",
+  )
+  self.check("sourced function changes caller state", ["-x", "call.sh"], [])
+  self.write("sub/main.sh", "#!/bin/bash\nsource sibling.sh\necho \"$bar\"\n")
+  self.write("sub/sibling.sh", "bar=ok\n")
+  self.check("no implicit script directory", ["-x", "sub/main.sh"], [
+    pos(1091, "sub/main.sh", 2, 8),
+    pos(2154, "sub/main.sh", 3, 7),
+  ])
+  self.check("CLI SCRIPTDIR", ["-x", "-P", "SCRIPTDIR", "sub/main.sh"], [])
+  self.write("other/sibling.sh", "echo $1\n")
+  self.check(
+    "CLI path precedes script directory",
+    ["-ax", "-P", "other:SCRIPTDIR", "sub/main.sh"],
+    [pos(2086, "other/sibling.sh", 1, 6), pos(2154, "sub/main.sh", 3, 7)],
+    oracle_expected=[
+      pos(2086, "other/sibling.sh", 1, 6),
+      pos(2086, "other/sibling.sh", 1, 6),
+      pos(2154, "sub/main.sh", 3, 7),
+      pos(2154, "sub/main.sh", 3, 7),
+    ],
+  )
+  self.write("direct.sh", "bar=ok\n")
+  self.write("other/direct.sh", "echo $1\n")
+  self.write("direct-main.sh", "#!/bin/bash\nsource direct.sh\necho \"$bar\"\n")
+  self.check(
+    "direct path precedes CLI path",
+    ["-ax", "-P", "other", "direct-main.sh"],
+    [],
+  )
+  self.write(
+    "annotated.sh", "#!/bin/bash\n# shellcheck source-path=other\nsource sibling.sh\n",
+  )
+  self.check("file source-path", ["-ax", "annotated.sh"], [
+    pos(2086, "other/sibling.sh", 1, 6),
+  ])
+  self.check(
+    "CLI path precedes directive",
+    ["-ax", "-P", "sub", "annotated.sh"],
+    [],
+  )
+  self.write("dynamic.sh", "#!/bin/bash\nsource \"$1\"\n")
+  self.check("dynamic source", ["-x", "dynamic.sh"], [
+    pos(1090, "dynamic.sh", 2, 8),
+  ])
+  self.write("my lib.sh", "bar=ok\nsource leaf.sh\n")
+  self.write("leaf.sh", "baz=ok\n")
+  self.write(
+    "override.sh", "#!/bin/bash\n# shellcheck source=\"my lib.sh\"\nsource \"$1\"\necho \"$bar $baz\"\n",
+  )
+  self.check(
+    "space override does not leak to nested source",
+    ["-x", "override.sh"],
+    [],
+  )
+  self.write("null.sh", "#!/bin/bash\nsource /dev/null\n")
+  self.check("dev null is an empty script", ["null.sh"], [])
+  self.write("broken.sh", "for f; do\n")
+  self.write("bad-main.sh", "#!/bin/bash\nsource broken.sh\n")
+  self.check("source syntax error", ["-x", "bad-main.sh"], [
+    pos(1094, "bad-main.sh", 2, 8),
+  ])
+  self.write("cycle.sh", "#!/bin/bash\nsource ./cycle.sh\n")
+  self.check("normalized cycle", ["-x", "cycle.sh"], [])
+  @fs.symlink(target="cycle.sh", (self.work_path / "alias.sh").0)
+  self.write("symlink-main.sh", "#!/bin/bash\nsource alias.sh\n")
+  self.check("symlink cycle", ["-x", "symlink-main.sh"], [])
+  self.write(
+    "deny.sh", "#!/bin/bash\nsource lib.sh\n# shellcheck external-sources=false\nsource lib.sh\n",
+  )
+  self.check(
+    "cached text does not bypass permissions",
+    ["-ax", "deny.sh"],
+    [pos(2086, "lib.sh", 2, 6), pos(1091, "deny.sh", 4, 8)],
+    oracle_expected=[
+      pos(2086, "lib.sh", 2, 6),
+      pos(2086, "lib.sh", 2, 6),
+      pos(1091, "deny.sh", 4, 8),
+      pos(1091, "deny.sh", 4, 8),
+    ],
+  )
+  self.write(
+    "suppress.sh", "#!/bin/bash\ntrue\n# shellcheck disable=SC2086\nsource lib.sh\necho $1\n",
+  )
+  self.check(
+    "include suppression respects file identity",
+    ["-ax", "suppress.sh"],
+    [pos(2086, "suppress.sh", 5, 6)],
+  )
+  self.write(
+    "lib.sh", "bar=\"hello world\"\n# shellcheck disable=SC2086\necho $bar\necho $1\n",
+  )
+  self.check("source local suppression", ["-ax", "main.sh"], [
+    pos(2086, "lib.sh", 4, 6),
+  ])
+  self.write(
+    "suppressed-lib.sh", "# shellcheck disable=SC2086\nprintf '%s\\n' $1\n",
+  )
+  self.write(
+    "same-offsets.sh", "#!/bin/bash\nsource suppressed-lib.sh\necho $1\n",
+  )
+  self.check(
+    "source suppression never disables caller offsets",
+    ["-ax", "same-offsets.sh"],
+    [pos(2086, "same-offsets.sh", 3, 6)],
+  )
+  self.write(
+    "inside-if.sh", "#!/bin/bash\nif true; then\nsource leaf-warning.sh\nfi\n",
+  )
+  self.write("leaf-warning.sh", "echo $1\n")
+  self.check("nested include diagnostics", ["-ax", "inside-if.sh"], [
+    pos(2086, "leaf-warning.sh", 1, 6),
+  ])
+  self.write(
+    "compound-deny.sh", "#!/bin/bash\ntrue\n# shellcheck external-sources=false\nif true; then\nsource leaf-warning.sh\nfi\n",
+  )
+  self.check(
+    "compound permission directive encloses source",
+    ["-ax", "compound-deny.sh"],
+    [pos(1091, "compound-deny.sh", 5, 8)],
+  )
+  self.write(
+    "repeat-scope.sh", "#!/bin/bash\ntrue\n# shellcheck disable=SC2086\nsource leaf-warning.sh\nsource leaf-warning.sh\n",
+  )
+  self.check(
+    "include directive does not spill across item boundary",
+    ["-ax", "repeat-scope.sh"],
+    [pos(2086, "leaf-warning.sh", 1, 6)],
+  )
+  self.write(
+    "config/.shellcheckrc", "external-sources=true\nsource-path=SCRIPTDIR\n",
+  )
+  self.write(
+    "config/main.sh", "#!/bin/bash\nsource sibling.sh\necho \"$bar\"\n",
+  )
+  self.write("config/sibling.sh", "bar=ok\n")
+  self.check(
+    "rc applies before source resolution",
+    ["config/main.sh"],
+    [],
+    rc=true,
+  )
+  self.write(
+    "config/main.sh", "#!/bin/bash\n# shellcheck external-sources=false\nsource sibling.sh\n",
+  )
+  self.check(
+    "file permission overrides rc and CLI",
+    ["-x", "config/main.sh"],
+    [pos(1091, "config/main.sh", 3, 8)],
+    rc=true,
+  )
+  // 100 source frames; the input frame is not a source frame.
+  for depth in 0..<102 {
+    let body = if depth == 101 {
+      "true\n"
+    } else {
+      "source chain/\{depth + 1}.sh\n"
+    }
+    self.write("chain/\{depth}.sh", body)
+  }
+  self.write("depth.sh", "#!/bin/bash\nsource chain/0.sh\n")
+  self.check("depth limit", ["-ax", "depth.sh"], [
+    pos(1093, "chain/99.sh", 1, 8),
+  ])
+  self.check("depth diagnostic hidden without a", ["-x", "depth.sh"], [])
+  self.check(
+    "depth diagnostic severity filter",
+    ["-ax", "-Swarning", "depth.sh"],
+    [],
+  )
+  self.write(
+    "chain/99.sh", "# shellcheck disable=SC1093\nsource chain/100.sh\n",
+  )
+  self.check("depth diagnostic local suppression", ["-ax", "depth.sh"], [])
+  self.write(
+    "depth.sh", "#!/bin/bash\n# shellcheck disable=SC1093\nsource chain/0.sh\n",
+  )
+  self.check("depth diagnostic include suppression", ["-ax", "depth.sh"], [])
+  self.write("depth.sh", "#!/bin/bash\nsource chain/0.sh\n")
+  self.write("chain/99.sh", "true\n")
+  self.check("depth before limit", ["-ax", "depth.sh"], [])
+  self.write(
+    "positions.sh", "#!/bin/bash\necho \"$foo $foobar ${baz}\"\necho '$literal'\"\\$escaped $actual\"\necho \"first\n$multiline ${last}\n\"\n",
+  )
+  self.check(
+    "quoted escaped and multiline variable positions",
+    ["positions.sh"],
+    [
+      pos(2154, "positions.sh", 2, 7),
+      pos(2154, "positions.sh", 2, 12),
+      pos(2154, "positions.sh", 2, 20),
+      pos(2154, "positions.sh", 3, 27),
+      pos(2154, "positions.sh", 5, 1),
+      pos(2154, "positions.sh", 5, 12),
+    ],
+  )
+  self.write("warnings.sh", "echo $1\necho $2\n")
+  self.write(
+    "repeat.sh", "#!/bin/bash\nsource warnings.sh\nsource warnings.sh\n",
+  )
+  let once = [pos(2086, "warnings.sh", 1, 6), pos(2086, "warnings.sh", 2, 6)]
+  self.check(
+    "repeated source deduplicates but preserves separate locations",
+    ["-ax", "repeat.sh"],
+    once,
+  )
+  self.write("another.sh", "#!/bin/bash\nsource warnings.sh\n")
+  self.check(
+    "deduplication spans explicit inputs",
+    ["-ax", "repeat.sh", "another.sh"],
+    once,
+    oracle_expected=[..once, ..once],
+  )
+  self.check(
+    "repeated explicit input",
+    ["warnings.sh", "warnings.sh"],
+    once,
+    oracle_expected=[..once, ..once],
+  )
+  @fs.symlink(target="warnings.sh", (self.work_path / "warning-alias.sh").0)
+  let alias_rows = once.map(fn(row) {
+    pos(row.code, "warning-alias.sh", row.line, row.column)
+  })
+  let dot_rows = once.map(fn(row) {
+    pos(row.code, "./warnings.sh", row.line, row.column)
+  })
+  self.write(
+    "source-alias.sh", "#!/bin/bash\nsource warnings.sh\nsource warning-alias.sh\n",
+  )
+  self.check(
+    "sourced symlink aliases",
+    ["-ax", "source-alias.sh"],
+    once,
+    oracle_expected=[..once, ..alias_rows, ..once, ..alias_rows],
+  )
+  self.check(
+    "explicit path and symlink aliases",
+    ["warnings.sh", "./warnings.sh", "warning-alias.sh"],
+    once,
+    oracle_expected=[..once, ..dot_rows, ..alias_rows],
+  )
+  self.write("lib.sh", "bar=\"hello world\"\n\techo $bar")
+  let tty = self.run([
+    "--norc", "-ax", "-i2086", "-W0", "--color=never", "main.sh",
+  ])
+  assert_cond(
+    tty.stdout.contains("In lib.sh line 2:") &&
+    tty.stdout.contains("\techo $bar"),
+    tty.stdout,
+  )
+  let diff = self.run(["--norc", "-ax", "-i2086", "-fdiff", "main.sh"])
+  assert_cond(
+    diff.stdout.contains("--- a/lib.sh") &&
+    diff.stdout.contains("+\techo \"$bar\"") &&
+    diff.stdout.contains("\\ No newline at end of file"),
+    diff.stdout,
+  )
+  self.write("twice.sh", "#!/bin/bash\nsource lib.sh\nsource ./lib.sh\n")
+  @fs.symlink(target="lib.sh", (self.work_path / "lib-alias.sh").0)
+  for format in ["json", "json1", "tty", "diff"] {
+    let repeated = self.run([
+      "--norc",
+      "-ax",
+      "-i2086",
+      "-W0",
+      "--color=never",
+      "-f\{format}",
+      "twice.sh",
+      "lib.sh",
+      "./lib.sh",
+      "lib-alias.sh",
+    ])
+    assert_cond(repeated.status == 1, format)
+    assert_cond(repeated.stderr == "", format)
+    if format == "json" || format == "json1" {
+      let parsed = @json.parse(repeated.stdout)
+      let diagnostics = if format == "json" {
+        json_array(parsed, format)
+      } else {
+        let obj = json_object(parsed, format)
+        match obj.get("comments") {
+          Some(comments) => json_array(comments, format)
+          None => raise ScriptFailure("\{format}: missing comments field")
+        }
+      }
+      assert_cond(diagnostics.length() == 1, repeated.stdout)
+      let first = json_object(diagnostics[0], format)
+      let fix = match first.get("fix") {
+        Some(f) => json_object(f, format)
+        None => raise ScriptFailure("\{format}: missing fix field")
+      }
+      let replacements = match fix.get("replacements") {
+        Some(r) => json_array(r, format)
+        None => raise ScriptFailure("\{format}: missing replacements field")
+      }
+      assert_cond(replacements.length() == 2, repeated.stdout)
+    } else if format == "tty" {
+      assert_cond(
+        count_occurrences(repeated.stdout, "SC2086") == 1,
+        repeated.stdout,
+      )
+      assert_cond(
+        count_occurrences(repeated.stdout, "In lib.sh line 2:") == 1,
+        repeated.stdout,
+      )
+    } else {
+      assert_cond(
+        count_occurrences(repeated.stdout, "--- a/lib.sh") == 1,
+        repeated.stdout,
+      )
+      assert_cond(
+        count_occurrences(repeated.stdout, "+\techo \"$bar\"") == 1,
+        repeated.stdout,
+      )
+      assert_cond(!repeated.stdout.contains("\"\"$bar\"\""), repeated.stdout)
+    }
+  }
+  let quiet = self.run(["--norc", "-fquiet", "lib.sh", "missing-input.sh"])
+  assert_cond(quiet.status == 1, "quiet status")
+  assert_cond(quiet.stdout == "", "quiet stdout")
+  assert_cond(quiet.stderr == "", "quiet stderr")
+  println(
+    "\{self.cases} source baselines and 7 formatter/quiet checks passed (\{target})",
+  )
+}
+
+///|
+fn main {
+  let raw_args = @env.args()
+  let user_args : Array[String] = []
+  for i in 1..<raw_args.length() {
+    user_args.push(raw_args[i])
+  }
+  let options = parse_arguments(user_args) catch {
+    UsageError(msg) => {
+      @stdio.stderr.text.write("\{msg}\n")
+      @env.exit(2)
+    }
+  }
+  if options is Some(opts) {
+    run_suite(opts) catch {
+      ScriptFailure(msg) => {
+        @stdio.stderr.text.write("\{msg}\n")
+        @env.exit(1)
+      }
+      err => {
+        @stdio.stderr.text.write("\{err}\n")
+        @env.exit(1)
+      }
+    }
+  }
+}
