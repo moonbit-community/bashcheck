@@ -4,7 +4,7 @@
 /// The executable keeps `main` intentionally thin: it normalizes argv,
 /// delegates all parsing and checking to library code, then converts the final
 /// `CliOutcome` into stdout output plus a process exit code.
-async fn main {
+fn main {
   let args = @env.args()
   let user_args : Array[String] = []
   let mut i = 1
