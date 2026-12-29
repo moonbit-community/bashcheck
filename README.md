@@ -23,9 +23,9 @@ The production packages expose the interfaces used by the CLI. AST dumps,
 raw CFG builders and test convenience wrappers live in test files.
 
 ```sh
-node scripts/test_source_cli.mjs --target wasm
-node scripts/test_source_cli.mjs --target native
-node scripts/audit_reachability.mjs
+moon run --target native scripts/test_source_cli.mbtx -- --target wasm
+moon run --target native scripts/test_source_cli.mbtx -- --target native
+moon run --target native scripts/audit_reachability.mbtx
 ```
 
 The source suite creates real files, symlinks and a 100-level include chain.
